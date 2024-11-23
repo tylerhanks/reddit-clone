@@ -7,8 +7,8 @@ CREATE TABLE users (
     username VARCHAR(255) NOT NULL UNIQUE,     -- Username for each user (must be unique)
     email VARCHAR(255) NOT NULL UNIQUE,        -- Email of the user (must be unique)
     password_hash INTEGER NOT NULL,       -- Hashed password (do not store plain text passwords)
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP  -- Timestamp when the user was created
-    --updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP  -- Timestamp when the user was last updated
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,  -- Timestamp when the user was created
+    karma INTEGER -- Amount of karma this user has
 );
 
 -- Create the subreddits table
@@ -73,9 +73,6 @@ CREATE TABLE messages (
     FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,  -- Foreign key to users table (sender)
     FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE -- Foreign key to users table (receiver)
 );
-
-INSERT INTO users(username, email, password_hash)
-VALUES('admin', 'admin@reddit.com', 'pw');
 
 INSERT INTO subreddits(name, description)
 VALUES('memes', 'The best memes on the internet!');
