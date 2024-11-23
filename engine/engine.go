@@ -14,6 +14,31 @@ import (
 const dbfile string = "../redditdata.db"
 const createPath string = "../create-tables.sql"
 
+type User struct {
+	ID           int64
+	Username     string
+	Email        string
+	CreationTime time.Time
+	Karma        int32
+}
+
+func (u User) String() string {
+	return fmt.Sprintf("Username: %v\n\tID: %v\n\tEmail: %v\n\tKarma: %v\n\tJoined at: %v\n",
+		u.Username, u.ID, u.Email, u.Karma, u.CreationTime)
+}
+
+type Subreddit struct {
+	ID           int64
+	Name         string
+	Description  string
+	CreationTime time.Time
+}
+
+func (s Subreddit) String() string {
+	return fmt.Sprintf("%v\n\tID: %v\n\tDescription: %v\n\tCreated at: %v\n",
+		s.Name, s.ID, s.Description, s.CreationTime)
+}
+
 type RedditDB struct {
 	db *sql.DB
 }
@@ -43,38 +68,131 @@ func hash(s string) uint32 {
 	return h.Sum32()
 }
 
-func (r *RedditDB) RegisterAccount(username string, email string, password string) {
+/*---------------------*/
+/*-- Account Queries --*/
+/*---------------------*/
+
+func (r *RedditDB) RegisterAccount(username string, email string, password string) (int64, error) {
 	pw_hash := hash(password)
-	fmt.Printf("Password hash: %v\n", pw_hash)
 	insertString := `INSERT INTO users(username, email, password_hash, karma)
 	VALUES(?, ?, ?, ?)`
-	r.db.Exec(insertString, username, email, pw_hash, 0)
-}
-
-type User struct {
-	ID           int32
-	Username     string
-	Email        string
-	PwHash       int32
-	CreationTime time.Time
-	Karma        int32
-}
-
-func (r *RedditDB) PrintUsers() {
-	rows, err := r.db.Query("SELECT * FROM users")
+	result, err := r.db.Exec(insertString, username, email, pw_hash, 0)
 	if err != nil {
-		log.Fatal(err)
+		return 0, fmt.Errorf("RegisterAccount: %v", err)
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return 0, fmt.Errorf("RegisterAccount: %v", err)
+	}
+	return id, nil
+}
+
+/*-----------------------*/
+/*-- Subreddit Queries --*/
+/*-----------------------*/
+
+func (r *RedditDB) CreateSubreddit(name string, description string) (int64, error) {
+	createString := `INSERT INTO subreddits(name, description)
+	VALUES(?, ?)`
+	result, err := r.db.Exec(createString, name, description)
+	if err != nil {
+		return 0, fmt.Errorf("CreateSubreddit: %v", err)
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return 0, fmt.Errorf("CreateSubreddit: %v", err)
+	}
+	return id, nil
+}
+
+func (r *RedditDB) JoinSubreddit(userID int64, subredditID int64) error {
+	subscribeString := `INSERT INTO subscriptions(user_id, subreddit_id)
+	VALUES(?, ?)`
+	_, err := r.db.Exec(subscribeString, userID, subredditID)
+	if err != nil {
+		return fmt.Errorf("JoinSubreddit: %v", err)
+	}
+	return nil
+}
+
+func (r *RedditDB) LeaveSubreddit(userID int64, subredditID int64) error {
+	leaveString := `DELETE FROM subscriptions
+	WHERE user_id = ? AND subreddit_id = ?`
+	_, err := r.db.Exec(leaveString, userID, subredditID)
+	if err != nil {
+		return fmt.Errorf("LeaveSubreddit: %v", err)
+	}
+	return nil
+}
+
+/*--------------------------*/
+/*-- Subscription Queries --*/
+/*--------------------------*/
+
+// Get all subscriptions for a single user
+func (r *RedditDB) UserSubreddits(userID int64) ([]Subreddit, error) {
+	var subs []Subreddit
+
+	queryString := `
+		SELECT
+			sub.id AS subreddit_id,
+			sub.name,
+			sub.description,
+			sub.created_at
+		FROM subscriptions s
+		JOIN subreddits sub ON s.subreddit_id = sub.id
+		WHERE s.user_id = ?
+		ORDER BY s.subscribed_at`
+	rows, err := r.db.Query(queryString, userID)
+	if err != nil {
+		return nil, fmt.Errorf("UserSubreddits %v: %v", userID, err)
 	}
 	defer rows.Close()
-	// Loop through rows, using Scan to assign column data to struct fields.
+
 	for rows.Next() {
-		var u User
-		if err := rows.Scan(&u.ID, &u.Username, &u.Email, &u.PwHash, &u.CreationTime, &u.Karma); err != nil {
-			log.Fatal(err)
+		var sub Subreddit
+		if err := rows.Scan(&sub.ID, &sub.Name, &sub.Description, &sub.CreationTime); err != nil {
+			return nil, fmt.Errorf("UserSubreddits %v: %v", userID, err)
 		}
-		fmt.Printf("User %q", u.Username)
+		subs = append(subs, sub)
 	}
 	if err := rows.Err(); err != nil {
-		log.Fatal(err)
+		return nil, fmt.Errorf("UserSubreddits %v: %v", userID, err)
 	}
+	return subs, nil
+}
+
+func (r *RedditDB) SubredditMembers(subredditID int64) ([]User, error) {
+	var users []User
+
+	queryString := `
+		SELECT
+			u.id AS user_id,
+			u.username,
+			u.email,
+			u.created_at,
+			u.karma
+		FROM subscriptions s
+		JOIN users u ON s.user_id = u.id
+		WHERE s.subreddit_id = ?
+		ORDER BY s.subscribed_at`
+
+	rows, err := r.db.Query(queryString, subredditID)
+	if err != nil {
+		return nil, fmt.Errorf("SubredditMembers %v: %v", subredditID, err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var u User
+		if err := rows.Scan(&u.ID, &u.Username, &u.Email, &u.CreationTime, &u.Karma); err != nil {
+			return nil, fmt.Errorf("SubredditMembers %v: %v", subredditID, err)
+		}
+		users = append(users, u)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("SubredditMembers %v: %v", subredditID, err)
+	}
+	return users, nil
+
 }

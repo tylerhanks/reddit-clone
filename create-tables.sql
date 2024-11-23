@@ -74,5 +74,3 @@ CREATE TABLE messages (
     FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE -- Foreign key to users table (receiver)
 );
 
-INSERT INTO subreddits(name, description)
-VALUES('memes', 'The best memes on the internet!');
