@@ -91,6 +91,7 @@ func (r *RedditDB) RegisterAccount(username string, email string, password strin
 /*-- Subreddit Queries --*/
 /*-----------------------*/
 
+// Create a new subreddit
 func (r *RedditDB) CreateSubreddit(name string, description string) (int64, error) {
 	createString := `INSERT INTO subreddits(name, description)
 	VALUES(?, ?)`
@@ -105,6 +106,7 @@ func (r *RedditDB) CreateSubreddit(name string, description string) (int64, erro
 	return id, nil
 }
 
+// Subscribe a user to a subreddit
 func (r *RedditDB) JoinSubreddit(userID int64, subredditID int64) error {
 	subscribeString := `INSERT INTO subscriptions(user_id, subreddit_id)
 	VALUES(?, ?)`
@@ -115,6 +117,7 @@ func (r *RedditDB) JoinSubreddit(userID int64, subredditID int64) error {
 	return nil
 }
 
+// Unsubscribe a user from a subreddit
 func (r *RedditDB) LeaveSubreddit(userID int64, subredditID int64) error {
 	leaveString := `DELETE FROM subscriptions
 	WHERE user_id = ? AND subreddit_id = ?`
@@ -162,6 +165,7 @@ func (r *RedditDB) UserSubreddits(userID int64) ([]Subreddit, error) {
 	return subs, nil
 }
 
+// Get a list of members of a given subreddit
 func (r *RedditDB) SubredditMembers(subredditID int64) ([]User, error) {
 	var users []User
 
@@ -194,5 +198,25 @@ func (r *RedditDB) SubredditMembers(subredditID int64) ([]User, error) {
 		return nil, fmt.Errorf("SubredditMembers %v: %v", subredditID, err)
 	}
 	return users, nil
-
 }
+
+/*------------------*/
+/*-- Post Queries --*/
+/*------------------*/
+
+func (r *RedditDB) MakePost(title string, content string, subredditID int64, authorID int64) (int64, error) {
+	createString := `INSERT INTO posts(author_id, subreddit_id, title, content, upvotes)
+	VALUES(?,?,?,?,?)`
+
+	result, err := r.db.Exec(createString, authorID, subredditID, title, content, 0)
+	if err != nil {
+		return 0, fmt.Errorf("MakePost: %v", err)
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return 0, fmt.Errorf("MakePost: %v", err)
+	}
+	return id, nil
+}
+
+// TODO: queries for returning posts sorted by newest, most upvoted, etc.
