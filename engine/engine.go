@@ -39,6 +39,20 @@ func (s Subreddit) String() string {
 		s.Name, s.ID, s.Description, s.CreationTime)
 }
 
+type Post struct {
+	ID           int64
+	AuthorID     int64
+	SubredditID  int64
+	Title        string
+	Content      string
+	Upvotes      int64
+	CreationTime time.Time
+}
+
+func (p Post) String() string {
+	return fmt.Sprintf("Title: %v\n\tContent: %v\n\tUpvotes: %v\n", p.Title, p.Content, p.Upvotes)
+}
+
 type RedditDB struct {
 	db *sql.DB
 }
@@ -219,4 +233,67 @@ func (r *RedditDB) MakePost(title string, content string, subredditID int64, aut
 	return id, nil
 }
 
-// TODO: queries for returning posts sorted by newest, most upvoted, etc.
+func (r *RedditDB) VotePost(postID int64, up bool) error {
+	var increment int64
+	if up {
+		increment = 1
+	} else {
+		increment = -1
+	}
+
+	_, err := r.db.Exec(`UPDATE posts SET upvotes = upvotes + ? WHERE id = ?`, increment, postID)
+	if err != nil {
+		return fmt.Errorf("VotePost %v: %v", postID, err)
+	}
+	return nil
+}
+
+// Get a list of posts for a specified subreddit sorted by most upvotes
+func (r *RedditDB) GetTopPosts(subredditID int64) ([]Post, error) {
+	var posts []Post
+
+	queryString := `SELECT * FROM posts WHERE subreddit_id = ? ORDER BY upvotes DESC`
+
+	rows, err := r.db.Query(queryString, subredditID)
+	if err != nil {
+		return nil, fmt.Errorf("GetTopPosts %v: %v", subredditID, err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var p Post
+		if err := rows.Scan(&p.ID, &p.AuthorID, &p.SubredditID, &p.Title, &p.Content, &p.Upvotes, &p.CreationTime); err != nil {
+			return nil, fmt.Errorf("GetTopPosts %v: %v", subredditID, err)
+		}
+		posts = append(posts, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetTopPosts %v: %v", subredditID, err)
+	}
+	return posts, nil
+}
+
+// Get a list of posts for a specified subreddit sorted by most recently posted
+func (r *RedditDB) GetRecentPosts(subredditID int64) ([]Post, error) {
+	var posts []Post
+
+	queryString := `SELECT * FROM posts WHERE subreddit_id = ? ORDER BY created_at DESC` // might not need the desc here
+
+	rows, err := r.db.Query(queryString, subredditID)
+	if err != nil {
+		return nil, fmt.Errorf("GetRecentPosts %v: %v", subredditID, err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var p Post
+		if err := rows.Scan(&p.ID, &p.AuthorID, &p.SubredditID, &p.Title, &p.Content, &p.Upvotes, &p.CreationTime); err != nil {
+			return nil, fmt.Errorf("GetRecentPosts %v: %v", subredditID, err)
+		}
+		posts = append(posts, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetRecentPosts %v: %v", subredditID, err)
+	}
+	return posts, nil
+}

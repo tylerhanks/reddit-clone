@@ -29,6 +29,7 @@ func main() {
 	logErr(err)
 
 	err = rdb.JoinSubreddit(adminID, polID)
+	logErr(err)
 
 	subs, err := rdb.UserSubreddits(adminID)
 	logErr(err)
@@ -46,6 +47,39 @@ func main() {
 	users, err = rdb.SubredditMembers(polID)
 	logErr(err)
 	for _, val := range users {
+		fmt.Print(val)
+	}
+
+	p1, err := rdb.MakePost("Test Post 1", "Test Content 1", memesID, adminID)
+	logErr(err)
+
+	err = rdb.VotePost(p1, true)
+	logErr(err)
+
+	err = rdb.VotePost(p1, true)
+	logErr(err)
+
+	p2, err := rdb.MakePost("Test Post 2", "Test Content 2", memesID, adminID)
+	logErr(err)
+
+	err = rdb.VotePost(p2, false)
+	logErr(err)
+
+	posts, err := rdb.GetTopPosts(memesID)
+	logErr(err)
+	for _, val := range posts {
+		fmt.Print(val)
+	}
+
+	_, err = rdb.MakePost("Test Post 3", "Test Content 3", polID, adminID)
+	logErr(err)
+
+	_, err = rdb.MakePost("Test Post 4", "Test Content 4", polID, adminID)
+	logErr(err)
+
+	posts, err = rdb.GetRecentPosts(polID)
+	logErr(err)
+	for _, val := range posts {
 		fmt.Print(val)
 	}
 

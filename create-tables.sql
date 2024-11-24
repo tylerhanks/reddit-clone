@@ -41,7 +41,7 @@ CREATE TABLE posts (
     content TEXT, -- Post content
     upvotes INTEGER, -- Number of upvotes the post received
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, -- Timestamp when the post was created
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, -- Timestamp when the post was last updated
+    --updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, -- Timestamp when the post was last updated
     FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (subreddit_id) REFERENCES subreddits(id) ON DELETE CASCADE
 );
@@ -69,7 +69,7 @@ CREATE TABLE messages (
     receiver_id INTEGER,                           -- ID of the receiver (references users table)
     content TEXT NOT NULL,                     -- Content of the message
     sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,  -- Timestamp when the message was sent
-    read_at TIMESTAMP NULL,                    -- Timestamp when the message was read (nullable)
+    --read_at TIMESTAMP NULL,                    -- Timestamp when the message was read (nullable)
     FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,  -- Foreign key to users table (sender)
     FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE -- Foreign key to users table (receiver)
 );
