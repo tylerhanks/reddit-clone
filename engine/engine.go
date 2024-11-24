@@ -62,38 +62,17 @@ func (t Thread) String() string {
 	return spaces + fmt.Sprintf("Upvotes: %v\t%v\t%v\n", t.Upvotes, t.Content, t.CreationTime)
 }
 
-/*
-type Post struct {
-	ID           int64
-	AuthorID     int64
-	SubredditID  int64
-	Title        string
-	Content      string
-	Upvotes      int64
-	CreationTime time.Time
+type Message struct {
+	ID         int64
+	SenderID   int64
+	ReceiverID int64
+	Content    string
+	SentAt     time.Time
 }
 
-func (p Post) String() string {
-	return fmt.Sprintf("Title: %v\n\tContent: %v\n\tUpvotes: %v\n", p.Title, p.Content, p.Upvotes)
+func (m Message) String() string {
+	return fmt.Sprintf("From %v, To %v: %v\t%v\n", m.SenderID, m.ReceiverID, m.Content, m.SentAt)
 }
-
-type Comment struct {
-	ID           int64
-	AuthorID     int64
-	SubredditID  int64
-	Content      string
-	Upvotes      int64
-	CreationTime time.Time
-	Level        int64
-}
-
-func (c Comment) String() string {
-	spaces := ""
-	for i := int64(0); i < c.Level; i++ {
-		spaces += "--"
-	}
-	return spaces + fmt.Sprintf("Upvotes: %v\t%v\t%v", c.Upvotes, c.Content, c.CreationTime)
-}*/
 
 type RedditDB struct {
 	db *sql.DB
@@ -417,4 +396,23 @@ func (r *RedditDB) GetComments(postID int64) ([]Thread, error) {
 		return nil, fmt.Errorf("GetComments %v: %v", postID, err)
 	}
 	return threads, nil
+}
+
+/*-----------------------------*/
+/*-- Private Message Queries --*/
+/*-----------------------------*/
+
+func (r *RedditDB) SendMessage(senderID int64, receiverID int64, content string) (int64, error) {
+	createString := `INSERT INTO messages(sender_id, receiver_id, content)
+		VALUES(?,?,?)`
+
+	result, err := r.db.Exec(createString, senderID, receiverID, content)
+	if err != nil {
+		return 0, fmt.Errorf("SendMessage from %v to %v: %v", senderID, receiverID, err)
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return 0, fmt.Errorf("SendMessage from %v to %v: %v", senderID, receiverID, err)
+	}
+	return id, nil
 }
