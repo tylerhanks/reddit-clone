@@ -86,4 +86,11 @@ func main() {
 	karma, err := rdb.ComputeKarma(adminID)
 	logErr(err)
 	fmt.Printf("Admin Karma: %v\n", karma)
+
+	c1, err := rdb.MakeComment(p1, "Comment 1", adminID)
+	logErr(err)
+	_, err = rdb.MakeComment(c1, "Comment 2", adminID)
+	logErr(err)
+	_, err = rdb.MakeComment(p1, "Comment 3", adminID)
+	logErr(err)
 }

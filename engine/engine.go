@@ -313,3 +313,25 @@ func (r *RedditDB) GetRecentPosts(subredditID int64) ([]Post, error) {
 /*---------------------*/
 /*-- Comment Queries --*/
 /*---------------------*/
+
+// Comment on a thread with a new thread. Returns id of the new thread
+func (r *RedditDB) MakeComment(parentThread int64, content string, authorID int64) (int64, error) {
+	// Get the subreddit that the parent thread belongs to
+	var subredditID int64
+	err := r.db.QueryRow("SELECT subreddit_id FROM threads WHERE id = ?", parentThread).Scan(&subredditID)
+	if err != nil {
+		return 0, fmt.Errorf("MakeComment on parent %v: %v", parentThread, err)
+	}
+	createString := `INSERT INTO threads(author_id, subreddit_id, parent_id, content, upvotes)
+		VALUES(?,?,?,?,0)`
+
+	result, err := r.db.Exec(createString, authorID, subredditID, parentThread, content)
+	if err != nil {
+		return 0, fmt.Errorf("MakeComment on parent %v: %v", parentThread, err)
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return 0, fmt.Errorf("MakeComment on parent %v: %v", parentThread, err)
+	}
+	return id, nil
+}

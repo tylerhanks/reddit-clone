@@ -73,43 +73,26 @@ CREATE TABLE messages (
 -- Comment Queries --
 ---------------------
 
--- Example recursive thread query
+
 WITH RECURSIVE thread_hierarchy AS (
-    -- Base case: Select the given thread (starting point)
-    SELECT 
-        id,
-        author_id,
-        parent_id,
-        title,
-        content,
-        created_at,
-        updated_at
+    -- Base case: Select the thread we are starting from (e.g., thread with ID = 1)
+    SELECT id, title, content, parent_id, upvotes, created_at, 0 AS level
     FROM threads
-    WHERE parent_id = ?  -- Replace '?' with the parent thread ID you want to search for
+    WHERE id = 1  -- Replace ? with the thread ID you're starting from
 
     UNION ALL
 
-    -- Recursive case: Select child threads of the current thread
-    SELECT 
-        t.id,
-        t.author_id,
-        t.parent_id,
-        t.title,
-        t.content,
-        t.created_at,
-        t.updated_at
+    -- Recursive case: Find all children of the threads we've already selected
+    SELECT t.id, t.title, t.content, t.parent_id, t.upvotes, t.created_at, th.level + 1 AS level
     FROM threads t
-    INNER JOIN thread_hierarchy th ON t.parent_id = th.id
+    JOIN thread_hierarchy th ON t.parent_id = th.id
+    ORDER BY level DESC, created_at
 )
-SELECT 
-    id,
-    author_id,
-    parent_id,
-    title,
-    content,
-    created_at,
-    updated_at
+-- Select all results from the recursive CTE and order by the level to maintain hierarchy
+SELECT id, title, content, parent_id, upvotes, created_at, level
 FROM thread_hierarchy;
+
+
 
 --------------------------
 -- Subscription Queries --
