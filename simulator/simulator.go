@@ -83,4 +83,7 @@ func main() {
 		fmt.Print(val)
 	}
 
+	karma, err := rdb.ComputeKarma(adminID)
+	logErr(err)
+	fmt.Printf("Admin Karma: %v\n", karma)
 }

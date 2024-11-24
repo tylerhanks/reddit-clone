@@ -101,6 +101,16 @@ func (r *RedditDB) RegisterAccount(username string, email string, password strin
 	return id, nil
 }
 
+func (r *RedditDB) ComputeKarma(userID int64) (int64, error) {
+	queryString := `SELECT SUM(upvotes) FROM threads WHERE author_id = 1`
+	var karma int64
+	err := r.db.QueryRow(queryString, userID).Scan(&karma)
+	if err != nil {
+		return 0, fmt.Errorf("ComputeKarma %v: %v", userID, err)
+	}
+	return karma, nil
+}
+
 /*-----------------------*/
 /*-- Subreddit Queries --*/
 /*-----------------------*/
