@@ -39,6 +39,30 @@ func (s Subreddit) String() string {
 		s.Name, s.ID, s.Description, s.CreationTime)
 }
 
+type Thread struct {
+	ID           int64
+	AuthorID     int64
+	SubredditID  int64
+	Title        string
+	Content      string
+	Upvotes      int64
+	CreationTime time.Time
+	ParentID     int64
+	Level        int64
+}
+
+func (t Thread) String() string {
+	if t.Level == 0 { // Top level post
+		return fmt.Sprintf("Title: %v\nContent: %v\nUpvotes: %v\n", t.Title, t.Content, t.Upvotes)
+	}
+	spaces := ""
+	for i := int64(0); i < t.Level; i++ {
+		spaces += "--"
+	}
+	return spaces + fmt.Sprintf("Upvotes: %v\t%v\t%v\n", t.Upvotes, t.Content, t.CreationTime)
+}
+
+/*
 type Post struct {
 	ID           int64
 	AuthorID     int64
@@ -52,6 +76,24 @@ type Post struct {
 func (p Post) String() string {
 	return fmt.Sprintf("Title: %v\n\tContent: %v\n\tUpvotes: %v\n", p.Title, p.Content, p.Upvotes)
 }
+
+type Comment struct {
+	ID           int64
+	AuthorID     int64
+	SubredditID  int64
+	Content      string
+	Upvotes      int64
+	CreationTime time.Time
+	Level        int64
+}
+
+func (c Comment) String() string {
+	spaces := ""
+	for i := int64(0); i < c.Level; i++ {
+		spaces += "--"
+	}
+	return spaces + fmt.Sprintf("Upvotes: %v\t%v\t%v", c.Upvotes, c.Content, c.CreationTime)
+}*/
 
 type RedditDB struct {
 	db *sql.DB
@@ -259,8 +301,8 @@ func (r *RedditDB) VoteThread(threadID int64, up bool) error {
 }
 
 // Get a list of posts for a specified subreddit sorted by most upvotes
-func (r *RedditDB) GetTopPosts(subredditID int64) ([]Post, error) {
-	var posts []Post
+func (r *RedditDB) GetTopPosts(subredditID int64) ([]Thread, error) {
+	var posts []Thread
 
 	queryString := `SELECT id, author_id, subreddit_id, title, content, upvotes, created_at FROM threads 
 		WHERE subreddit_id = ? AND parent_id = 0 ORDER BY upvotes DESC`
@@ -272,7 +314,7 @@ func (r *RedditDB) GetTopPosts(subredditID int64) ([]Post, error) {
 	defer rows.Close()
 
 	for rows.Next() {
-		var p Post
+		var p Thread
 		if err := rows.Scan(&p.ID, &p.AuthorID, &p.SubredditID, &p.Title, &p.Content, &p.Upvotes, &p.CreationTime); err != nil {
 			return nil, fmt.Errorf("GetTopPosts %v: %v", subredditID, err)
 		}
@@ -285,8 +327,8 @@ func (r *RedditDB) GetTopPosts(subredditID int64) ([]Post, error) {
 }
 
 // Get a list of posts for a specified subreddit sorted by most recently posted
-func (r *RedditDB) GetRecentPosts(subredditID int64) ([]Post, error) {
-	var posts []Post
+func (r *RedditDB) GetRecentPosts(subredditID int64) ([]Thread, error) {
+	var posts []Thread
 
 	queryString := `SELECT id, author_id, subreddit_id, title, content, upvotes, created_at FROM threads 
 		WHERE subreddit_id = ? AND parent_id = 0 ORDER BY created_at DESC`
@@ -298,7 +340,7 @@ func (r *RedditDB) GetRecentPosts(subredditID int64) ([]Post, error) {
 	defer rows.Close()
 
 	for rows.Next() {
-		var p Post
+		var p Thread
 		if err := rows.Scan(&p.ID, &p.AuthorID, &p.SubredditID, &p.Title, &p.Content, &p.Upvotes, &p.CreationTime); err != nil {
 			return nil, fmt.Errorf("GetRecentPosts %v: %v", subredditID, err)
 		}
@@ -334,4 +376,45 @@ func (r *RedditDB) MakeComment(parentThread int64, content string, authorID int6
 		return 0, fmt.Errorf("MakeComment on parent %v: %v", parentThread, err)
 	}
 	return id, nil
+}
+
+func (r *RedditDB) GetComments(postID int64) ([]Thread, error) {
+	var threads []Thread
+
+	queryString := `
+		WITH RECURSIVE thread_hierarchy AS (
+    		-- Base case: Select the thread we are starting from (e.g., thread with ID = 1)
+    		SELECT id, title, content, parent_id, upvotes, created_at, 0 AS level
+    		FROM threads
+    		WHERE id = ?  -- Replace ? with the thread ID you're starting from
+
+    		UNION ALL
+
+    		-- Recursive case: Find all children of the threads we've already selected
+    		SELECT t.id, t.title, t.content, t.parent_id, t.upvotes, t.created_at, th.level + 1 AS level
+    		FROM threads t
+    		JOIN thread_hierarchy th ON t.parent_id = th.id
+    		ORDER BY level DESC, created_at
+		)
+		-- Select all results from the recursive CTE and order by the level to maintain hierarchy
+		SELECT id, title, content, parent_id, upvotes, created_at, level
+		FROM thread_hierarchy`
+
+	rows, err := r.db.Query(queryString, postID)
+	if err != nil {
+		return nil, fmt.Errorf("GetComments %v: %v", postID, err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var t Thread
+		if err := rows.Scan(&t.ID, &t.Title, &t.Content, &t.ParentID, &t.Upvotes, &t.CreationTime, &t.Level); err != nil {
+			return nil, fmt.Errorf("GetComments %v: %v", postID, err)
+		}
+		threads = append(threads, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetComments %v: %v", postID, err)
+	}
+	return threads, nil
 }

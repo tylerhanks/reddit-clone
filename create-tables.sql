@@ -40,7 +40,7 @@ CREATE TABLE threads (
     -- If the key is 0, the thread is a top level post.
     -- If the key is not 0, the thread is a comment.
     parent_id INTEGER DEFAULT 0, -- Parent thread ID (self-referential foreign key)
-    title VARCHAR(255), -- Title of the thread (optional field)
+    title VARCHAR(255) DEFAULT "", -- Title of the thread (optional field)
     content TEXT, -- Thread content
     upvotes INTEGER, -- Number of upvotes the thread has received
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, -- Timestamp when the post was created

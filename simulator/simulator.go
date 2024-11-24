@@ -93,4 +93,10 @@ func main() {
 	logErr(err)
 	_, err = rdb.MakeComment(p1, "Comment 3", adminID)
 	logErr(err)
+
+	threads, err := rdb.GetComments(p1)
+	logErr(err)
+	for _, val := range threads {
+		fmt.Print(val)
+	}
 }
