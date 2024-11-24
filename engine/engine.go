@@ -219,7 +219,7 @@ func (r *RedditDB) SubredditMembers(subredditID int64) ([]User, error) {
 /*------------------*/
 
 func (r *RedditDB) MakePost(title string, content string, subredditID int64, authorID int64) (int64, error) {
-	createString := `INSERT INTO posts(author_id, subreddit_id, title, content, upvotes)
+	createString := `INSERT INTO threads(author_id, subreddit_id, title, content, upvotes)
 	VALUES(?,?,?,?,?)`
 
 	result, err := r.db.Exec(createString, authorID, subredditID, title, content, 0)
@@ -233,7 +233,7 @@ func (r *RedditDB) MakePost(title string, content string, subredditID int64, aut
 	return id, nil
 }
 
-func (r *RedditDB) VotePost(postID int64, up bool) error {
+func (r *RedditDB) VoteThread(threadID int64, up bool) error {
 	var increment int64
 	if up {
 		increment = 1
@@ -241,9 +241,9 @@ func (r *RedditDB) VotePost(postID int64, up bool) error {
 		increment = -1
 	}
 
-	_, err := r.db.Exec(`UPDATE posts SET upvotes = upvotes + ? WHERE id = ?`, increment, postID)
+	_, err := r.db.Exec(`UPDATE threads SET upvotes = upvotes + ? WHERE id = ?`, increment, threadID)
 	if err != nil {
-		return fmt.Errorf("VotePost %v: %v", postID, err)
+		return fmt.Errorf("VoteThread %v: %v", threadID, err)
 	}
 	return nil
 }
@@ -252,7 +252,8 @@ func (r *RedditDB) VotePost(postID int64, up bool) error {
 func (r *RedditDB) GetTopPosts(subredditID int64) ([]Post, error) {
 	var posts []Post
 
-	queryString := `SELECT * FROM posts WHERE subreddit_id = ? ORDER BY upvotes DESC`
+	queryString := `SELECT id, author_id, subreddit_id, title, content, upvotes, created_at FROM threads 
+		WHERE subreddit_id = ? AND parent_id = 0 ORDER BY upvotes DESC`
 
 	rows, err := r.db.Query(queryString, subredditID)
 	if err != nil {
@@ -277,7 +278,8 @@ func (r *RedditDB) GetTopPosts(subredditID int64) ([]Post, error) {
 func (r *RedditDB) GetRecentPosts(subredditID int64) ([]Post, error) {
 	var posts []Post
 
-	queryString := `SELECT * FROM posts WHERE subreddit_id = ? ORDER BY created_at DESC` // might not need the desc here
+	queryString := `SELECT id, author_id, subreddit_id, title, content, upvotes, created_at FROM threads 
+		WHERE subreddit_id = ? AND parent_id = 0 ORDER BY created_at DESC`
 
 	rows, err := r.db.Query(queryString, subredditID)
 	if err != nil {
@@ -297,3 +299,7 @@ func (r *RedditDB) GetRecentPosts(subredditID int64) ([]Post, error) {
 	}
 	return posts, nil
 }
+
+/*---------------------*/
+/*-- Comment Queries --*/
+/*---------------------*/

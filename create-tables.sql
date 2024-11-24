@@ -31,34 +31,22 @@ CREATE TABLE subscriptions (
     FOREIGN KEY (subreddit_id) REFERENCES subreddits(id) ON DELETE CASCADE  -- Foreign key for subreddits
 );
 
--- Create the posts table
-DROP TABLE IF EXISTS posts;
-CREATE TABLE posts (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, -- Unique ID for each post
-    author_id INTEGER, -- Author of the post (foreign key reference)
-    subreddit_id INTEGER, -- Which subreddit the post belongs to
-    title VARCHAR(255), -- Title of the post
-    content TEXT, -- Post content
-    upvotes INTEGER, -- Number of upvotes the post received
+DROP TABLE IF EXISTS threads;
+CREATE TABLE threads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, -- Unique ID for each thread
+    author_id INTEGER, -- Author of the thread (foreign key reference)
+    subreddit_id INTEGER, -- Which subreddit the post belongs to (foreign key reference)
+    -- Each thread has a parent_id foreign key. 
+    -- If the key is 0, the thread is a top level post.
+    -- If the key is not 0, the thread is a comment.
+    parent_id INTEGER DEFAULT 0, -- Parent thread ID (self-referential foreign key)
+    title VARCHAR(255), -- Title of the thread (optional field)
+    content TEXT, -- Thread content
+    upvotes INTEGER, -- Number of upvotes the thread has received
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, -- Timestamp when the post was created
-    --updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, -- Timestamp when the post was last updated
-    FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE,
-    FOREIGN KEY (subreddit_id) REFERENCES subreddits(id) ON DELETE CASCADE
-);
-
--- Create the comments table
-DROP TABLE IF EXISTS comments;
-CREATE TABLE comments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- Unique ID for each comment
-    author_id INTEGER,                      -- Author of the comment (foreign key reference)
-    parent_id INTEGER,                      -- Parent comment ID (self-referential foreign key)
-    title VARCHAR(255),                  -- Title of the comment (optional field)
-    content TEXT,                        -- Content of the comment (optional field)
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,  -- Timestamp when the comment was created
-    --updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,  -- Timestamp when the comment was last updated
-    upvotes INTEGER, -- Amount of upvotes the comment received
-    FOREIGN KEY (author_id) REFERENCES users(id),  -- Foreign key constraINTEGER for the author
-    FOREIGN KEY (parent_id) REFERENCES comments(id)   -- Foreign key constraINTEGER for the parent thread
+    FOREIGN KEY (author_id) REFERENCES users(id), -- Foreign key for the author
+    FOREIGN KEY (subreddit_id) REFERENCES subreddits(id), -- Foreign key for the subreddit
+    FOREIGN KEY (parent_id) REFERENCES threads(id) -- Foreign key for the parent thread
 );
 
 -- Create the private messages table
