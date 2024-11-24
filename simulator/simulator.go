@@ -53,16 +53,16 @@ func main() {
 	p1, err := rdb.MakePost("Test Post 1", "Test Content 1", memesID, adminID)
 	logErr(err)
 
-	err = rdb.VotePost(p1, true)
+	err = rdb.VoteThread(p1, true)
 	logErr(err)
 
-	err = rdb.VotePost(p1, true)
+	err = rdb.VoteThread(p1, true)
 	logErr(err)
 
 	p2, err := rdb.MakePost("Test Post 2", "Test Content 2", memesID, adminID)
 	logErr(err)
 
-	err = rdb.VotePost(p2, false)
+	err = rdb.VoteThread(p2, false)
 	logErr(err)
 
 	posts, err := rdb.GetTopPosts(memesID)
