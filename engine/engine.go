@@ -63,15 +63,15 @@ func (t Thread) String() string {
 }
 
 type Message struct {
-	ID         int64
-	SenderID   int64
-	ReceiverID int64
-	Content    string
-	SentAt     time.Time
+	ID           int64
+	SenderName   string
+	ReceiverName string
+	Content      string
+	SentAt       time.Time
 }
 
 func (m Message) String() string {
-	return fmt.Sprintf("From %v, To %v: %v\t%v\n", m.SenderID, m.ReceiverID, m.Content, m.SentAt)
+	return fmt.Sprintf("From %v, To %v: %v\t%v\n", m.SenderName, m.ReceiverName, m.Content, m.SentAt)
 }
 
 type RedditDB struct {
@@ -415,4 +415,41 @@ func (r *RedditDB) SendMessage(senderID int64, receiverID int64, content string)
 		return 0, fmt.Errorf("SendMessage from %v to %v: %v", senderID, receiverID, err)
 	}
 	return id, nil
+}
+
+// Get all the messages between two users, sorted by recency
+func (r *RedditDB) GetMessages(user1 int64, user2 int64) ([]Message, error) {
+	var messages []Message
+
+	queryString := `
+		SELECT
+			m.id,
+			u1.username AS sender,
+			u2.username AS receiver,
+			m.content,
+			m.sent_at
+		FROM messages m
+		JOIN users u1 ON m.sender_id = u1.id
+		JOIN users u2 ON m.receiver_id = u2.id
+		WHERE (m.sender_id = ? AND m.receiver_id = ?)
+		   OR (m.sender_id = ? AND m.receiver_id = ?)
+		ORDER BY m.sent_at`
+
+	rows, err := r.db.Query(queryString, user1, user2, user2, user1)
+	if err != nil {
+		return nil, fmt.Errorf("GetMessages between %v and %v: %v", user1, user2, err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var m Message
+		if err := rows.Scan(&m.ID, &m.SenderName, &m.ReceiverName, &m.Content, &m.SentAt); err != nil {
+			return nil, fmt.Errorf("GetMessages between %v and %v: %v", user1, user2, err)
+		}
+		messages = append(messages, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetMessages between %v and %v: %v", user1, user2, err)
+	}
+	return messages, nil
 }

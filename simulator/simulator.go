@@ -99,4 +99,18 @@ func main() {
 	for _, val := range threads {
 		fmt.Print(val)
 	}
+
+	user1, err := rdb.RegisterAccount("tyler", "teh.hanks@gmail.com", "12345")
+	logErr(err)
+
+	_, err = rdb.SendMessage(user1, adminID, "Hello!")
+	logErr(err)
+	_, err = rdb.SendMessage(adminID, user1, "Hi how are you?")
+	logErr(err)
+	_, err = rdb.SendMessage(user1, adminID, "I am well thanks for asking.")
+	logErr(err)
+	messages, err := rdb.GetMessages(user1, adminID)
+	for _, val := range messages {
+		fmt.Print(val)
+	}
 }
