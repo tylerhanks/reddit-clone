@@ -145,8 +145,7 @@ SELECT
     u1.username AS sender,
     u2.username AS receiver,
     m.content,
-    m.sent_at,
-    m.read_at
+    m.sent_at
 FROM messages m
 JOIN users u1 ON m.sender_id = u1.id
 JOIN users u2 ON m.receiver_id = u2.id
