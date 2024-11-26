@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"reddit-clone/engine"
 	"strconv"
@@ -35,6 +34,7 @@ type action int
 const (
 	makeRandomSubreddit action = iota
 	joinRandomSubreddit
+	makeRandomPost
 	//leaveRandomSubreddit
 	//postRandomComment
 	//sendRandomMessage
@@ -65,58 +65,95 @@ type ServerActor struct {
 func (s *ServerActor) Receive(ctx actor.Context) {
 	switch msg := ctx.Message().(type) {
 	case *CreateSubredditRequest:
-		fmt.Printf("Got create request\n")
-		_, err := s.db.CreateSubreddit(msg.name, msg.description)
+		log.Printf("Server got a create request from %v.\n", ctx.Sender().Id)
+		//log.Printf("Server got a create request.")
+		id, err := s.db.CreateSubreddit(msg.name, msg.description)
+		if err == nil {
+			s.zipfGenerator = rand.NewZipf(r, a, b, uint64(s.numSubreddits))
+			s.numSubreddits++
+			//log.Printf("Sender ID: %v\n", ctx.Sender().Id)
+			//log.Printf("Trying to respond")
+			ctx.Respond(&CreateSubredditResponse{id})
+		}
 		logErr(err)
-		s.zipfGenerator = rand.NewZipf(r, a, b, uint64(s.numSubreddits))
-		s.numSubreddits++
-		//ctx.Send(ctx.Sender(), &CreateSubredditResponse{id})
 
 	case *JoinSubredditRequest:
-		fmt.Printf("Got join request\n")
+		err := s.db.JoinSubreddit(msg.userID, msg.subredditID)
+		logErr(err)
+		/*if err != nil {
+			ctx.Send(ctx.Sender(), &JoinSubredditResponse{msg.subredditID})
+		}*/
+
+	case *JoinRandomSubredditRequest:
+		//fmt.Printf("Got join request\n")
 		randSubreddit := int64(s.zipfGenerator.Uint64()) + 1
 		err := s.db.JoinSubreddit(msg.userID, randSubreddit)
 		logErr(err)
-		//ctx.Send(ctx.Sender(), &JoinSubredditResponse{randSubreddit})
+		/*if err != nil {
+			ctx.Send(ctx.Sender(), &JoinSubredditResponse{randSubreddit})
+		}*/
 	}
 
 }
 
 type UserActor struct {
-	server *actor.PID
-	uid    int64
+	server              *actor.PID
+	uid                 int64
+	joinedSubreddits    []int64
+	loremIpsumGenerator loremipsum.LoremIpsum
 }
 
 type SimulateActivity struct {
 	numSeconds int64
 }
 
+type Tick struct{}
+
 func (u *UserActor) Receive(ctx actor.Context) {
 	switch msg := ctx.Message().(type) {
-	case *SimulateActivity:
-		fmt.Printf("Simulating activity for %v seconds.\n", msg.numSeconds)
+	case *CreateSubredditResponse: // Join the subreddit we just created
+		log.Println("Got a server response!")
+		//ctx.Send(u.server, &JoinSubredditRequest{u.uid, msg.id})
+	case *JoinSubredditResponse: // Add the subreddit we joined to our list of subreddits
+		u.joinedSubreddits = append(u.joinedSubreddits, msg.subredditID)
+	case *Tick:
+		a := randomAction()
+		switch a {
+		case makeRandomSubreddit:
+			name := newSubredditName()
+			description := u.loremIpsumGenerator.Sentence()
+			log.Printf("User %v sending a create request\n", ctx.Self().Id)
+			ctx.Send(u.server, &CreateSubredditRequest{name, description})
+
+		case joinRandomSubreddit:
+			log.Printf("User %v sending a join request\n", ctx.Self().Id)
+			ctx.Send(u.server, &JoinRandomSubredditRequest{u.uid})
+		}
+
+		/*case *SimulateActivity:
+		//fmt.Printf("Simulating activity for %v seconds.\n", msg.numSeconds)
 		for i := 0; i < int(msg.numSeconds); i++ {
 			a := randomAction()
 			switch a {
 			case makeRandomSubreddit:
 				name := newSubredditName()
-				description := randomSubredditDescription()
-				fmt.Printf("Sending a create request\n")
+				description := u.loremIpsumGenerator.Sentence()
+				//fmt.Printf("Sending a create request\n")
 				ctx.Send(u.server, &CreateSubredditRequest{name, description})
 
 			case joinRandomSubreddit:
-				fmt.Printf("Sending a join request\n")
-				ctx.Send(u.server, &JoinSubredditRequest{u.uid})
+				//fmt.Printf("Sending a join request\n")
+				ctx.Send(u.server, &JoinRandomSubredditRequest{u.uid})
 			}
 			time.Sleep(time.Second)
-		}
+		}*/
 	}
 }
 
 func main() {
 	system := actor.NewActorSystem()
 
-	numUsers := 100
+	numUsers := 10
 	numInitialSubreddits := 10
 
 	var rdb engine.RedditDB
@@ -141,15 +178,20 @@ func main() {
 			id, err := rdb.RegisterAccount("user"+strconv.Itoa(i),
 				"user"+strconv.Itoa(i)+"@gmail.com", "pw"+strconv.Itoa(i))
 			logErr(err)
-			return &UserActor{serverPID, id}
+			return &UserActor{server: serverPID, uid: id, loremIpsumGenerator: *loremipsum.New()}
 		})
 		userPID := system.Root.Spawn(userProps)
 		users = append(users, userPID)
 	}
-	time.Sleep(5 * time.Second)
-	for _, user := range users {
+	time.Sleep(time.Second)
+	/*for _, user := range users {
 		system.Root.Send(user, &SimulateActivity{10})
+	}*/
+	for i := 0; i < 10; i++ {
+		for _, user := range users {
+			system.Root.Send(user, &Tick{})
+		}
+		time.Sleep(time.Second)
 	}
 
-	time.Sleep(15 * time.Second)
 }
