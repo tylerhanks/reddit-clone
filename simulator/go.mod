@@ -6,6 +6,7 @@ replace reddit-clone/engine => ../engine
 
 require (
 	github.com/asynkron/protoactor-go v0.0.0-20240822202345-3c0e61ca19c9
+	github.com/go-loremipsum/loremipsum v1.1.3
 	reddit-clone/engine v0.0.0-00010101000000-000000000000
 )
 
