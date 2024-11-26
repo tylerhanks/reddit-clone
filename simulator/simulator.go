@@ -2,10 +2,11 @@ package main
 
 import (
 	"log"
-	"reddit-clone/engine"
 	"strconv"
 	"sync/atomic"
 	"time"
+
+	"reddit-clone/engine"
 
 	"math/rand"
 
@@ -32,9 +33,10 @@ func randomSubredditDescription() string {
 type action int
 
 const (
-	makeRandomSubreddit action = iota
-	joinRandomSubreddit
+	randomUpvote action = iota
 	makeRandomPost
+	makeRandomSubreddit
+	joinRandomSubreddit
 	//leaveRandomSubreddit
 	//postRandomComment
 	//sendRandomMessage
@@ -43,7 +45,7 @@ const (
 
 var source = rand.NewSource(time.Now().UnixNano()) // Seed for reproducibility
 var r = rand.New(source)
-var actionGenerator = rand.NewZipf(r, a, b, uint64(joinRandomSubreddit))
+var actionGenerator = rand.NewZipf(r, a, b, 3) // Always update this!!!
 
 func randomAction() action {
 	return action(actionGenerator.Uint64())
@@ -64,8 +66,26 @@ type ServerActor struct {
 
 func (s *ServerActor) Receive(ctx actor.Context) {
 	switch msg := ctx.Message().(type) {
+	case *VoteThreadRequest:
+		err := s.db.VoteThread(msg.threadID, msg.up)
+		logErr(err)
+
+	case *GetTopPostsRequest:
+		posts, err := s.db.GetTopPosts(msg.subredditID)
+		logErr(err)
+		if err == nil {
+			ctx.Respond(&GetTopPostsResponse{posts})
+		}
+
+	case *MakePostRequest:
+		id, err := s.db.MakePost(msg.title, msg.content, msg.subredditID, msg.authorID)
+		logErr(err)
+		if err == nil {
+			ctx.Respond(&MakePostResponse{id})
+		}
+
 	case *CreateSubredditRequest:
-		log.Printf("Server got a create request from %v.\n", ctx.Sender().Id)
+		//log.Printf("Server got a create request from %v.\n", ctx.Sender().Id)
 		//log.Printf("Server got a create request.")
 		id, err := s.db.CreateSubreddit(msg.name, msg.description)
 		if err == nil {
@@ -80,18 +100,20 @@ func (s *ServerActor) Receive(ctx actor.Context) {
 	case *JoinSubredditRequest:
 		err := s.db.JoinSubreddit(msg.userID, msg.subredditID)
 		logErr(err)
-		/*if err != nil {
-			ctx.Send(ctx.Sender(), &JoinSubredditResponse{msg.subredditID})
-		}*/
+		if err == nil {
+			ctx.Respond(&JoinSubredditResponse{msg.subredditID})
+		}
 
 	case *JoinRandomSubredditRequest:
-		//fmt.Printf("Got join request\n")
+		// fmt.Printf("Got join request\n")
 		randSubreddit := int64(s.zipfGenerator.Uint64()) + 1
 		err := s.db.JoinSubreddit(msg.userID, randSubreddit)
 		logErr(err)
-		/*if err != nil {
-			ctx.Send(ctx.Sender(), &JoinSubredditResponse{randSubreddit})
-		}*/
+
+		if err == nil {
+			ctx.Respond(&JoinSubredditResponse{randSubreddit})
+		}
+
 	}
 
 }
@@ -112,22 +134,74 @@ type Tick struct{}
 func (u *UserActor) Receive(ctx actor.Context) {
 	switch msg := ctx.Message().(type) {
 	case *CreateSubredditResponse: // Join the subreddit we just created
-		log.Println("Got a server response!")
+		//log.Println("Got a server response!")
 		//ctx.Send(u.server, &JoinSubredditRequest{u.uid, msg.id})
 	case *JoinSubredditResponse: // Add the subreddit we joined to our list of subreddits
 		u.joinedSubreddits = append(u.joinedSubreddits, msg.subredditID)
+		//log.Println(len(u.joinedSubreddits))
 	case *Tick:
 		a := randomAction()
 		switch a {
+		case randomUpvote:
+			// Get feed of posts from a random subscribed subreddit
+			if len(u.joinedSubreddits) == 0 {
+				return
+			}
+			randomIndex := rand.Intn(len(u.joinedSubreddits))
+			randomSubreddit := u.joinedSubreddits[randomIndex]
+
+			future := ctx.RequestFuture(u.server, &GetTopPostsRequest{randomSubreddit}, time.Second)
+			response, err := future.Result()
+			if err != nil {
+				log.Println(err)
+				return
+			}
+			posts := response.(*GetTopPostsResponse).posts
+			//log.Println(posts)
+
+			if len(posts) == 0 {
+				return
+			}
+
+			// Randomly choose a post to upvote
+			randomIndex = rand.Intn(len(posts))
+			p := posts[randomIndex]
+
+			// Randomly choose whether to upvote or downvote (with a slight bias towards upvoting)
+			upvoteChance := rand.Intn(4)
+			var upvote bool
+			if upvoteChance > 1 {
+				upvote = true
+			} else {
+				upvote = false
+			}
+
+			ctx.Send(u.server, &VoteThreadRequest{p.ID, upvote})
+
 		case makeRandomSubreddit:
 			name := newSubredditName()
 			description := u.loremIpsumGenerator.Sentence()
-			log.Printf("User %v sending a create request\n", ctx.Self().Id)
-			ctx.Send(u.server, &CreateSubredditRequest{name, description})
+			//log.Printf("User %v sending a create request\n", ctx.Self().Id)
+			ctx.Request(u.server, &CreateSubredditRequest{name, description})
 
 		case joinRandomSubreddit:
-			log.Printf("User %v sending a join request\n", ctx.Self().Id)
-			ctx.Send(u.server, &JoinRandomSubredditRequest{u.uid})
+			//log.Printf("User %v sending a join request\n", ctx.Self().Id)
+			ctx.Request(u.server, &JoinRandomSubredditRequest{u.uid})
+
+		case makeRandomPost:
+			// Get a random subreddit you are a member of
+			if len(u.joinedSubreddits) > 0 {
+				randomIndex := rand.Intn(len(u.joinedSubreddits))
+
+				// Access the random element
+				postTo := u.joinedSubreddits[randomIndex]
+
+				postTitle := u.loremIpsumGenerator.Words(3)
+				postContent := u.loremIpsumGenerator.Paragraph()
+
+				ctx.Request(u.server, &MakePostRequest{
+					postTitle, postContent, postTo, u.uid})
+			}
 		}
 
 		/*case *SimulateActivity:
@@ -150,11 +224,55 @@ func (u *UserActor) Receive(ctx actor.Context) {
 	}
 }
 
+/*type Client struct {
+	server *actor.PID
+}
+
+func (c *Client) Receive(ctx actor.Context) {
+	switch ctx.Message().(type) {
+	case *ServerResponse:
+		log.Println("Got a server response!")
+	case *MakeRequest:
+		log.Println("Sending a request")
+		ctx.Request(c.server, &ServerRequest{})
+	}
+}
+
+func (s *Server) Receive(ctx actor.Context) {
+	switch ctx.Message().(type) {
+	case *ServerRequest:
+		ctx.Respond(&ServerResponse{})
+	}
+}
+
+type MakeRequest struct{}
+type ServerRequest struct{}
+type ServerResponse struct{}
+
+type Server struct{}*/
+
 func main() {
 	system := actor.NewActorSystem()
 
-	numUsers := 10
-	numInitialSubreddits := 10
+	/*serverProps := actor.PropsFromProducer(func() actor.Actor {
+		return &Server{}
+	})
+
+	serverPID := system.Root.Spawn(serverProps)
+	log.Println(serverPID)
+
+	clientProps := actor.PropsFromProducer(func() actor.Actor {
+		return &Client{serverPID}
+	})
+
+	clientPID := system.Root.Spawn(clientProps)
+
+	system.Root.Send(clientPID, &MakeRequest{})
+
+	time.Sleep(time.Second)*/
+
+	numUsers := 100
+	numInitialSubreddits := 20
 
 	var rdb engine.RedditDB
 	rdb.Initialize()
@@ -187,6 +305,7 @@ func main() {
 	/*for _, user := range users {
 		system.Root.Send(user, &SimulateActivity{10})
 	}*/
+
 	for i := 0; i < 10; i++ {
 		for _, user := range users {
 			system.Root.Send(user, &Tick{})

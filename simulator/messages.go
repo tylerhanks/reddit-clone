@@ -1,17 +1,9 @@
 package main
 
+import "reddit-clone/engine"
+
 // Message types to encapsulate the different server requests we can make
 // and responses we can receive
-
-type RegisterAccountRequest struct {
-	username string
-	email    string
-	password string
-}
-
-type RegisterAccountResponse struct {
-	id int64
-}
 
 type CreateSubredditRequest struct {
 	name        string
@@ -38,4 +30,28 @@ type JoinSubredditResponse struct {
 type LeaveSubredditRequest struct {
 	userID      int64
 	subredditID int64
+}
+
+type MakePostRequest struct {
+	title       string
+	content     string
+	subredditID int64
+	authorID    int64
+}
+
+type MakePostResponse struct {
+	postID int64
+}
+
+type GetTopPostsRequest struct {
+	subredditID int64
+}
+
+type GetTopPostsResponse struct {
+	posts []engine.Thread
+}
+
+type VoteThreadRequest struct {
+	threadID int64
+	up       bool
 }
