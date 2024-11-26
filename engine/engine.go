@@ -113,11 +113,11 @@ func (r *RedditDB) RegisterAccount(username string, email string, password strin
 	VALUES(?, ?, ?, ?)`
 	result, err := r.db.Exec(insertString, username, email, pw_hash, 0)
 	if err != nil {
-		return 0, fmt.Errorf("RegisterAccount: %v", err)
+		return 0, fmt.Errorf("RegisterAccount %v with email %v: %v", username, email, err)
 	}
 	id, err := result.LastInsertId()
 	if err != nil {
-		return 0, fmt.Errorf("RegisterAccount: %v", err)
+		return 0, fmt.Errorf("RegisterAccount %v with email %v: %v", username, email, err)
 	}
 	return id, nil
 }

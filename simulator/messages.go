@@ -23,7 +23,10 @@ type CreateSubredditResponse struct {
 }
 
 type JoinSubredditRequest struct {
-	userID      int64
+	userID int64
+}
+
+type JoinSubredditResponse struct {
 	subredditID int64
 }
 
