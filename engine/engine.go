@@ -123,10 +123,11 @@ func (r *RedditDB) RegisterAccount(username string, email string, password strin
 }
 
 func (r *RedditDB) ComputeKarma(userID int64) (int64, error) {
-	queryString := `SELECT SUM(upvotes) FROM threads WHERE author_id = 1`
+	queryString := `SELECT SUM(upvotes) FROM threads WHERE author_id = ?`
 	var karma int64
-	err := r.db.QueryRow(queryString, userID).Scan(&karma)
-	if err != nil {
+	//err := r.db.QueryRow(queryString, userID).Scan(&karma)
+	row := r.db.QueryRow(queryString, userID)
+	if err := row.Scan(&karma); err != nil {
 		return 0, fmt.Errorf("ComputeKarma %v: %v", userID, err)
 	}
 	return karma, nil

@@ -55,3 +55,17 @@ type VoteThreadRequest struct {
 	threadID int64
 	up       bool
 }
+
+type ComputeKarmaRequest struct {
+	userID int64
+}
+
+type ComputeKarmaResponse struct {
+	karma int64
+}
+
+type MakeCommentRequest struct {
+	parentThread int64
+	content      string
+	authorID     int64
+}

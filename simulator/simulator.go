@@ -35,8 +35,11 @@ type action int
 const (
 	randomUpvote action = iota
 	makeRandomPost
-	makeRandomSubreddit
+	makeRandomComment
 	joinRandomSubreddit
+	makeRandomSubreddit
+	checkKarma
+
 	//leaveRandomSubreddit
 	//postRandomComment
 	//sendRandomMessage
@@ -45,7 +48,7 @@ const (
 
 var source = rand.NewSource(time.Now().UnixNano()) // Seed for reproducibility
 var r = rand.New(source)
-var actionGenerator = rand.NewZipf(r, a, b, 3) // Always update this!!!
+var actionGenerator = rand.NewZipf(r, a, b, 5) // Always update this!!!
 
 func randomAction() action {
 	return action(actionGenerator.Uint64())
@@ -57,6 +60,7 @@ func logErr(err error) {
 	}
 }
 
+// An actor representing the reddit server. Accepts requests and sends responses.
 type ServerActor struct {
 	db            *engine.RedditDB
 	numSubreddits int64
@@ -64,8 +68,18 @@ type ServerActor struct {
 	zipfGenerator *rand.Zipf
 }
 
+// ServerActor.Receive wraps the engine database functionality
 func (s *ServerActor) Receive(ctx actor.Context) {
 	switch msg := ctx.Message().(type) {
+	//case *MakeCommentRequest:
+	//	_, err := s.db.
+	case *ComputeKarmaRequest:
+		k, err := s.db.ComputeKarma(msg.userID)
+		if err != nil {
+			ctx.Respond(&ComputeKarmaResponse{0})
+		} else {
+			ctx.Respond(&ComputeKarmaResponse{k})
+		}
 	case *VoteThreadRequest:
 		err := s.db.VoteThread(msg.threadID, msg.up)
 		logErr(err)
@@ -118,6 +132,9 @@ func (s *ServerActor) Receive(ctx actor.Context) {
 
 }
 
+// An actor to encapsulate a reddit user. They simulate random user activity according
+// to a zipf distribution on possible actions (i.e. some actions like upvoting a post
+// are very common while other actions like creating a whole new subreddit are rare).
 type UserActor struct {
 	server              *actor.PID
 	uid                 int64
@@ -125,10 +142,7 @@ type UserActor struct {
 	loremIpsumGenerator loremipsum.LoremIpsum
 }
 
-type SimulateActivity struct {
-	numSeconds int64
-}
-
+// The tick message type instructs the user to execute a random user action
 type Tick struct{}
 
 func (u *UserActor) Receive(ctx actor.Context) {
@@ -142,6 +156,10 @@ func (u *UserActor) Receive(ctx actor.Context) {
 	case *Tick:
 		a := randomAction()
 		switch a {
+		case checkKarma:
+			future := ctx.RequestFuture(u.server, &ComputeKarmaRequest{u.uid}, time.Second)
+			_, err := future.Result()
+			logErr(err)
 		case randomUpvote:
 			// Get feed of posts from a random subscribed subreddit
 			if len(u.joinedSubreddits) == 0 {
