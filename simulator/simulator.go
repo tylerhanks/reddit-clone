@@ -15,8 +15,8 @@ import (
 )
 
 var newRedditID atomic.Uint64
-var loremIpsumGenerator = loremipsum.New()
 
+// Parameters for zipf
 const a = 1.1
 const b = 2.7
 
@@ -26,12 +26,9 @@ func newSubredditName() string {
 	return res
 }
 
-func randomSubredditDescription() string {
-	return loremIpsumGenerator.Sentence()
-}
-
 type action int
 
+// Enumeration of the possible actions users can take.
 const (
 	randomUpvote action = iota
 	makeRandomPost
@@ -40,16 +37,12 @@ const (
 	makeRandomSubreddit
 	respondToRandomMessage
 	checkKarma
-
-	//leaveRandomSubreddit
-	//postRandomComment
-	//sendRandomMessage
-	//upvoteRandomComment
 )
 
-var source = rand.NewSource(time.Now().UnixNano()) // Seed for reproducibility
+// Simulate a zipf distribution of user activity
+var source = rand.NewSource(time.Now().UnixNano())
 var r = rand.New(source)
-var actionGenerator = rand.NewZipf(r, a, b, 6) // Always update this!!!
+var actionGenerator = rand.NewZipf(r, a, b, uint64(checkKarma))
 
 func randomAction() action {
 	return action(actionGenerator.Uint64())
@@ -116,14 +109,10 @@ func (s *ServerActor) Receive(ctx actor.Context) {
 		}
 
 	case *CreateSubredditRequest:
-		//log.Printf("Server got a create request from %v.\n", ctx.Sender().Id)
-		//log.Printf("Server got a create request.")
 		id, err := s.db.CreateSubreddit(msg.name, msg.description)
 		if err == nil {
 			s.zipfGenerator = rand.NewZipf(r, a, b, uint64(s.numSubreddits))
 			s.numSubreddits++
-			//log.Printf("Sender ID: %v\n", ctx.Sender().Id)
-			//log.Printf("Trying to respond")
 			ctx.Respond(&CreateSubredditResponse{id})
 		}
 		logErr(err)
@@ -136,7 +125,6 @@ func (s *ServerActor) Receive(ctx actor.Context) {
 		}
 
 	case *JoinRandomSubredditRequest:
-		// fmt.Printf("Got join request\n")
 		randSubreddit := int64(s.zipfGenerator.Uint64()) + 1
 		err := s.db.JoinSubreddit(msg.userID, randSubreddit)
 		logErr(err)
@@ -180,7 +168,7 @@ func (u *UserActor) Receive(ctx actor.Context) {
 			// Get all the previous messages
 			_ = ctx.RequestFuture(u.server, &GetMessagesRequest{u.uid, int64(receiverID)}, time.Second)
 			// Send a new random message
-			ctx.Send(u.server, &SendMessageRequest{u.uid, int64(receiverID), loremIpsumGenerator.Sentence()})
+			ctx.Send(u.server, &SendMessageRequest{u.uid, int64(receiverID), u.loremIpsumGenerator.Sentence()})
 
 		case checkKarma:
 			future := ctx.RequestFuture(u.server, &ComputeKarmaRequest{u.uid}, time.Second)
@@ -285,85 +273,25 @@ func (u *UserActor) Receive(ctx actor.Context) {
 			c := comments[randomIndex]
 
 			// Make a random comment
-			ctx.Send(u.server, &MakeCommentRequest{c.ID, loremIpsumGenerator.Paragraph(), u.uid})
+			ctx.Send(u.server, &MakeCommentRequest{c.ID, u.loremIpsumGenerator.Paragraph(), u.uid})
 		}
-
-		/*case *SimulateActivity:
-		//fmt.Printf("Simulating activity for %v seconds.\n", msg.numSeconds)
-		for i := 0; i < int(msg.numSeconds); i++ {
-			a := randomAction()
-			switch a {
-			case makeRandomSubreddit:
-				name := newSubredditName()
-				description := u.loremIpsumGenerator.Sentence()
-				//fmt.Printf("Sending a create request\n")
-				ctx.Send(u.server, &CreateSubredditRequest{name, description})
-
-			case joinRandomSubreddit:
-				//fmt.Printf("Sending a join request\n")
-				ctx.Send(u.server, &JoinRandomSubredditRequest{u.uid})
-			}
-			time.Sleep(time.Second)
-		}*/
 	}
 }
-
-/*type Client struct {
-	server *actor.PID
-}
-
-func (c *Client) Receive(ctx actor.Context) {
-	switch ctx.Message().(type) {
-	case *ServerResponse:
-		log.Println("Got a server response!")
-	case *MakeRequest:
-		log.Println("Sending a request")
-		ctx.Request(c.server, &ServerRequest{})
-	}
-}
-
-func (s *Server) Receive(ctx actor.Context) {
-	switch ctx.Message().(type) {
-	case *ServerRequest:
-		ctx.Respond(&ServerResponse{})
-	}
-}
-
-type MakeRequest struct{}
-type ServerRequest struct{}
-type ServerResponse struct{}
-
-type Server struct{}*/
 
 func main() {
 	system := actor.NewActorSystem()
 
-	/*serverProps := actor.PropsFromProducer(func() actor.Actor {
-		return &Server{}
-	})
+	loremIpsumGenerator := loremipsum.New()
 
-	serverPID := system.Root.Spawn(serverProps)
-	log.Println(serverPID)
-
-	clientProps := actor.PropsFromProducer(func() actor.Actor {
-		return &Client{serverPID}
-	})
-
-	clientPID := system.Root.Spawn(clientProps)
-
-	system.Root.Send(clientPID, &MakeRequest{})
-
-	time.Sleep(time.Second)*/
-
-	numUsers := 100
-	numInitialSubreddits := 20
+	numUsers := 500
+	numInitialSubreddits := 10
 
 	var rdb engine.RedditDB
 	rdb.Initialize()
 	// Create some initial subreddits to start the simulation with
 	for i := 0; i < numInitialSubreddits; i++ {
 		name := newSubredditName()
-		description := randomSubredditDescription()
+		description := loremIpsumGenerator.Sentences(3)
 		rdb.CreateSubreddit(name, description)
 	}
 
@@ -386,9 +314,6 @@ func main() {
 		users = append(users, userPID)
 	}
 	time.Sleep(time.Second)
-	/*for _, user := range users {
-		system.Root.Send(user, &SimulateActivity{10})
-	}*/
 
 	for i := 0; i < 10; i++ {
 		for _, user := range users {

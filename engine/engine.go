@@ -14,12 +14,17 @@ import (
 const dbfile string = "../redditdata.db"
 const createPath string = "../create-tables.sql"
 
+/*--------------------------------------------*/
+/*-- Data types for various parts of reddit --*/
+/*--------------------------------------------*/
+
+// Reddit users
 type User struct {
 	ID           int64
 	Username     string
 	Email        string
 	CreationTime time.Time
-	Karma        int32
+	Karma        int32 // Computed as the sum of upvotes - downvotes across all the user's posts
 }
 
 func (u User) String() string {
@@ -27,6 +32,7 @@ func (u User) String() string {
 		u.Username, u.ID, u.Email, u.Karma, u.CreationTime)
 }
 
+// Subreddits
 type Subreddit struct {
 	ID           int64
 	Name         string
@@ -39,6 +45,10 @@ func (s Subreddit) String() string {
 		s.Name, s.ID, s.Description, s.CreationTime)
 }
 
+// Threads encapsulate both posts and comments.
+// A post is a thread with a title and a zero parentID while
+// a comment is a thread without a title and with a non-zero parentID.
+// This allows hierarchical comments.
 type Thread struct {
 	ID           int64
 	AuthorID     int64
@@ -51,6 +61,7 @@ type Thread struct {
 	Level        int64
 }
 
+// Prints threads according to their level in the thread hierarchy.
 func (t Thread) String() string {
 	if t.Level == 0 { // Top level post
 		return fmt.Sprintf("Title: %v\nContent: %v\nUpvotes: %v\n", t.Title, t.Content, t.Upvotes)
@@ -62,6 +73,7 @@ func (t Thread) String() string {
 	return spaces + fmt.Sprintf("Upvotes: %v\t%v\t%v\n", t.Upvotes, t.Content, t.CreationTime)
 }
 
+// Private message between two users
 type Message struct {
 	ID           int64
 	SenderName   string
@@ -74,10 +86,12 @@ func (m Message) String() string {
 	return fmt.Sprintf("From %v, To %v: %v\t%v\n", m.SenderName, m.ReceiverName, m.Content, m.SentAt)
 }
 
+// Encapsulates the database for our website.
 type RedditDB struct {
 	db *sql.DB
 }
 
+// Initialize our database by calling the create-tables.sql script.
 func (r *RedditDB) Initialize() {
 	// Connect to the database
 	var err error
@@ -97,6 +111,7 @@ func (r *RedditDB) Initialize() {
 	}
 }
 
+// A simple helper function to hash user passwords. We never want to store raw passwords.
 func hash(s string) uint32 {
 	h := fnv.New32a()
 	h.Write([]byte(s))
@@ -265,6 +280,7 @@ func (r *RedditDB) MakePost(title string, content string, subredditID int64, aut
 	return id, nil
 }
 
+// Up or downvote a given thread depending on whether up is true.
 func (r *RedditDB) VoteThread(threadID int64, up bool) error {
 	var increment int64
 	if up {
@@ -358,6 +374,7 @@ func (r *RedditDB) MakeComment(parentThread int64, content string, authorID int6
 	return id, nil
 }
 
+// Get all the comments of a post in hierarchical order.
 func (r *RedditDB) GetComments(postID int64) ([]Thread, error) {
 	var threads []Thread
 
