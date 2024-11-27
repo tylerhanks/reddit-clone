@@ -38,6 +38,7 @@ const (
 	makeRandomComment
 	joinRandomSubreddit
 	makeRandomSubreddit
+	respondToRandomMessage
 	checkKarma
 
 	//leaveRandomSubreddit
@@ -48,7 +49,7 @@ const (
 
 var source = rand.NewSource(time.Now().UnixNano()) // Seed for reproducibility
 var r = rand.New(source)
-var actionGenerator = rand.NewZipf(r, a, b, 5) // Always update this!!!
+var actionGenerator = rand.NewZipf(r, a, b, 6) // Always update this!!!
 
 func randomAction() action {
 	return action(actionGenerator.Uint64())
@@ -71,8 +72,24 @@ type ServerActor struct {
 // ServerActor.Receive wraps the engine database functionality
 func (s *ServerActor) Receive(ctx actor.Context) {
 	switch msg := ctx.Message().(type) {
-	//case *MakeCommentRequest:
-	//	_, err := s.db.
+	case *GetMessagesRequest:
+		messages, err := s.db.GetMessages(msg.user1, msg.user2)
+		logErr(err)
+		if err == nil {
+			ctx.Respond(&GetMessagesResponse{messages})
+		}
+	case *SendMessageRequest:
+		_, err := s.db.SendMessage(msg.senderID, msg.receiverID, msg.content)
+		logErr(err)
+	case *GetCommentsRequest:
+		threads, err := s.db.GetComments(msg.postID)
+		logErr(err)
+		if err == nil {
+			ctx.Respond(&GetCommentsResponse{threads})
+		}
+	case *MakeCommentRequest:
+		_, err := s.db.MakeComment(msg.parentThread, msg.content, msg.authorID)
+		logErr(err)
 	case *ComputeKarmaRequest:
 		k, err := s.db.ComputeKarma(msg.userID)
 		if err != nil {
@@ -140,6 +157,7 @@ type UserActor struct {
 	uid                 int64
 	joinedSubreddits    []int64
 	loremIpsumGenerator loremipsum.LoremIpsum
+	totalUsers          int64
 }
 
 // The tick message type instructs the user to execute a random user action
@@ -149,13 +167,21 @@ func (u *UserActor) Receive(ctx actor.Context) {
 	switch msg := ctx.Message().(type) {
 	case *CreateSubredditResponse: // Join the subreddit we just created
 		//log.Println("Got a server response!")
-		//ctx.Send(u.server, &JoinSubredditRequest{u.uid, msg.id})
+		ctx.Request(u.server, &JoinSubredditRequest{u.uid, msg.id})
 	case *JoinSubredditResponse: // Add the subreddit we joined to our list of subreddits
 		u.joinedSubreddits = append(u.joinedSubreddits, msg.subredditID)
 		//log.Println(len(u.joinedSubreddits))
 	case *Tick:
 		a := randomAction()
 		switch a {
+		case respondToRandomMessage:
+			// Get a random other user
+			receiverID := rand.Intn(int(u.totalUsers)) + 1
+			// Get all the previous messages
+			_ = ctx.RequestFuture(u.server, &GetMessagesRequest{u.uid, int64(receiverID)}, time.Second)
+			// Send a new random message
+			ctx.Send(u.server, &SendMessageRequest{u.uid, int64(receiverID), loremIpsumGenerator.Sentence()})
+
 		case checkKarma:
 			future := ctx.RequestFuture(u.server, &ComputeKarmaRequest{u.uid}, time.Second)
 			_, err := future.Result()
@@ -220,6 +246,46 @@ func (u *UserActor) Receive(ctx actor.Context) {
 				ctx.Request(u.server, &MakePostRequest{
 					postTitle, postContent, postTo, u.uid})
 			}
+		case makeRandomComment:
+			if len(u.joinedSubreddits) == 0 {
+				return
+			}
+			// Get a random subreddit you are a member of
+			randomIndex := rand.Intn(len(u.joinedSubreddits))
+			selection := u.joinedSubreddits[randomIndex]
+
+			// Get a random hot post from that sub
+			future := ctx.RequestFuture(u.server, &GetTopPostsRequest{selection}, time.Second)
+			response, err := future.Result()
+			if err != nil {
+				log.Println(err)
+				return
+			}
+			posts := response.(*GetTopPostsResponse).posts
+
+			if len(posts) == 0 {
+				return
+			}
+
+			// Randomly choose a post to comment on
+			randomIndex = rand.Intn(len(posts))
+			p := posts[randomIndex]
+
+			// Pick a comment on that post to respond to
+			future = ctx.RequestFuture(u.server, &GetCommentsRequest{p.ID}, time.Second)
+			response, err = future.Result()
+			if err != nil {
+				log.Println(err)
+				return
+			}
+			comments := response.(*GetCommentsResponse).comments
+
+			//Randomly choose a comment
+			randomIndex = rand.Intn(len(comments))
+			c := comments[randomIndex]
+
+			// Make a random comment
+			ctx.Send(u.server, &MakeCommentRequest{c.ID, loremIpsumGenerator.Paragraph(), u.uid})
 		}
 
 		/*case *SimulateActivity:
@@ -314,7 +380,7 @@ func main() {
 			id, err := rdb.RegisterAccount("user"+strconv.Itoa(i),
 				"user"+strconv.Itoa(i)+"@gmail.com", "pw"+strconv.Itoa(i))
 			logErr(err)
-			return &UserActor{server: serverPID, uid: id, loremIpsumGenerator: *loremipsum.New()}
+			return &UserActor{server: serverPID, uid: id, loremIpsumGenerator: *loremipsum.New(), totalUsers: int64(numUsers)}
 		})
 		userPID := system.Root.Spawn(userProps)
 		users = append(users, userPID)

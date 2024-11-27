@@ -69,3 +69,26 @@ type MakeCommentRequest struct {
 	content      string
 	authorID     int64
 }
+
+type GetCommentsRequest struct {
+	postID int64
+}
+
+type GetCommentsResponse struct {
+	comments []engine.Thread
+}
+
+type GetMessagesRequest struct {
+	user1 int64
+	user2 int64
+}
+
+type GetMessagesResponse struct {
+	messages []engine.Message
+}
+
+type SendMessageRequest struct {
+	senderID   int64
+	receiverID int64
+	content    string
+}
