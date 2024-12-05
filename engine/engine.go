@@ -20,16 +20,15 @@ const createPath string = "../create-tables.sql"
 
 // Reddit users
 type User struct {
-	ID           int64
-	Username     string
-	Email        string
-	CreationTime time.Time
-	Karma        int32 // Computed as the sum of upvotes - downvotes across all the user's posts
+	ID           int64     `json:"id"`
+	Username     string    `json:"username"`
+	Email        string    `json:"email"`
+	CreationTime time.Time `json:"created_at"`
 }
 
 func (u User) String() string {
-	return fmt.Sprintf("Username: %v\n\tID: %v\n\tEmail: %v\n\tKarma: %v\n\tJoined at: %v\n",
-		u.Username, u.ID, u.Email, u.Karma, u.CreationTime)
+	return fmt.Sprintf("Username: %v\n\tID: %v\n\tEmail: %v\n\tJoined at: %v\n",
+		u.Username, u.ID, u.Email, u.CreationTime)
 }
 
 // Subreddits
@@ -124,9 +123,9 @@ func hash(s string) uint32 {
 
 func (r *RedditDB) RegisterAccount(username string, email string, password string) (int64, error) {
 	pw_hash := hash(password)
-	insertString := `INSERT INTO users(username, email, password_hash, karma)
-	VALUES(?, ?, ?, ?)`
-	result, err := r.db.Exec(insertString, username, email, pw_hash, 0)
+	insertString := `INSERT INTO users(username, email, password_hash)
+	VALUES(?, ?, ?)`
+	result, err := r.db.Exec(insertString, username, email, pw_hash)
 	if err != nil {
 		return 0, fmt.Errorf("RegisterAccount %v with email %v: %v", username, email, err)
 	}
@@ -135,6 +134,42 @@ func (r *RedditDB) RegisterAccount(username string, email string, password strin
 		return 0, fmt.Errorf("RegisterAccount %v with email %v: %v", username, email, err)
 	}
 	return id, nil
+}
+
+func (r *RedditDB) UserByID(userID int64) (User, error) {
+	queryString := `SELECT id, username, email, created_at FROM users WHERE id = ?`
+	var user User
+
+	row := r.db.QueryRow(queryString, userID)
+	if err := row.Scan(&user.ID, &user.Username, &user.Email, &user.CreationTime); err != nil {
+		return user, fmt.Errorf("UserById %v: %v", userID, err)
+	}
+	return user, nil
+}
+
+func (r *RedditDB) UserByName(username string) (User, error) {
+	queryString := `SELECT id, username, email, created_at FROM users WHERE username = ?`
+	var user User
+
+	row := r.db.QueryRow(queryString, username)
+	if err := row.Scan(&user.ID, &user.Username, &user.Email, &user.CreationTime); err != nil {
+		return user, fmt.Errorf("UserByName %v: %v", username, err)
+	}
+	return user, nil
+}
+
+// Checks whether the supplied password matches the hashed password in the database
+func (r *RedditDB) VerifyPassword(username string, password string) (bool, error) {
+	queryString := `SELECT password_hash FROM users WHERE username = ?`
+
+	var truePwHash uint32
+	checkPwHash := hash(password)
+
+	if err := r.db.QueryRow(queryString, username).Scan(&truePwHash); err != nil {
+		return false, fmt.Errorf("VerifyPassword %v: %v", username, err)
+	}
+
+	return truePwHash == checkPwHash, nil
 }
 
 func (r *RedditDB) ComputeKarma(userID int64) (int64, error) {
@@ -235,8 +270,7 @@ func (r *RedditDB) SubredditMembers(subredditID int64) ([]User, error) {
 			u.id AS user_id,
 			u.username,
 			u.email,
-			u.created_at,
-			u.karma
+			u.created_at
 		FROM subscriptions s
 		JOIN users u ON s.user_id = u.id
 		WHERE s.subreddit_id = ?
@@ -250,7 +284,7 @@ func (r *RedditDB) SubredditMembers(subredditID int64) ([]User, error) {
 
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.Username, &u.Email, &u.CreationTime, &u.Karma); err != nil {
+		if err := rows.Scan(&u.ID, &u.Username, &u.Email, &u.CreationTime); err != nil {
 			return nil, fmt.Errorf("SubredditMembers %v: %v", subredditID, err)
 		}
 		users = append(users, u)
