@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"reddit-clone/engine"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
@@ -25,12 +26,9 @@ func registerUser(c *gin.Context) {
 	var registerInput RegisterInput
 
 	if err := c.ShouldBindJSON(&registerInput); err != nil {
-		log.Println("Error binding JSON.")
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-
-	log.Println("Got to this point.")
 
 	id, err := rdb.RegisterAccount(registerInput.Username, registerInput.Email, registerInput.Password)
 
@@ -96,9 +94,80 @@ func getCurrentUser(c *gin.Context) {
 	c.JSON(http.StatusOK, user)
 }
 
+func getKarma(c *gin.Context) {
+	userID, _ := c.Get("currentUserID")
+
+	id := userID.(int64)
+
+	karma, err := rdb.ComputeKarma(id)
+
+	if err != nil {
+		c.JSON(http.StatusBadRequest, err.Error())
+	}
+
+	c.JSON(http.StatusOK, gin.H{"karma": karma})
+}
+
+type CreateSubInput struct {
+	name        string
+	description string
+}
+
+func createSubreddit(c *gin.Context) {
+	userID, _ := c.Get("currentUserID")
+
+	var createSubInput CreateSubInput
+
+	if err := c.ShouldBindJSON(&createSubInput); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	subID, err := rdb.CreateSubreddit(createSubInput.name, createSubInput.description, userID.(int64))
+
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	}
+
+	c.JSON(http.StatusOK, subID)
+}
+
+func joinSubreddit(c *gin.Context) {
+	userID, _ := c.Get("currentUserID")
+	subredditID, err := strconv.Atoi(c.Param("subredditID"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	}
+
+	if err := rdb.JoinSubreddit(userID.(int64), int64(subredditID)); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func leaveSubreddit(c *gin.Context) {
+	userID, _ := c.Get("currentUserID")
+	subredditID, err := strconv.Atoi(c.Param("subredditID"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	}
+
+	if err := rdb.LeaveSubreddit(userID.(int64), int64(subredditID)); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	}
+	c.Status(http.StatusNoContent)
+}
+
 func main() {
 	rdb = &engine.RedditDB{}
 	rdb.Initialize()
+
+	adminID, err := rdb.RegisterAccount("admin", "admin@reddit-clone.com", "1234")
+	if err != nil {
+		log.Fatal(err)
+	}
+	rdb.CreateSubreddit("spicy memes", "The spiciest memes", adminID)
+	rdb.CreateSubreddit("politics", "Flamewares incoming!", adminID)
 
 	router := gin.Default()
 
@@ -108,7 +177,18 @@ func main() {
 	protected := router.Group("/protected")
 	protected.Use(TokenAuthMiddleware())
 	{
+		// User API
 		protected.GET("/me", getCurrentUser)
+		protected.GET("/me/karma", getKarma)
+
+		// Subreddit API
+		// TODO: add api endpoint to get recent or popular subreddits
+		protected.POST("/subreddits/create", createSubreddit)
+
+		// Subscription API
+		protected.POST("/subreddits/join/:subredditID", joinSubreddit)
+		protected.POST("/subreddits/leave/:subredditID", leaveSubreddit)
+
 	}
 
 	// Start the server

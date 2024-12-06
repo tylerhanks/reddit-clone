@@ -188,10 +188,10 @@ func (r *RedditDB) ComputeKarma(userID int64) (int64, error) {
 /*-----------------------*/
 
 // Create a new subreddit
-func (r *RedditDB) CreateSubreddit(name string, description string) (int64, error) {
-	createString := `INSERT INTO subreddits(name, description)
-	VALUES(?, ?)`
-	result, err := r.db.Exec(createString, name, description)
+func (r *RedditDB) CreateSubreddit(name string, description string, ownerID int64) (int64, error) {
+	createString := `INSERT INTO subreddits(name, description, owner_id)
+	VALUES(?, ?, ?)`
+	result, err := r.db.Exec(createString, name, description, ownerID)
 	if err != nil {
 		return 0, fmt.Errorf("CreateSubreddit: %v", err)
 	}

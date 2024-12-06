@@ -17,7 +17,9 @@ CREATE TABLE subreddits (
     id INTEGER PRIMARY KEY AUTOINCREMENT, -- Unique ID for each subreddit
     name VARCHAR(255) NOT NULL UNIQUE, -- Name of the subreddit
     description TEXT, -- The description of the subreddit
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    owner_id INTEGER NOT NULL
+    FOREIGN KEY (owner_id) REFERENCES users(id)
 );
 
 -- Create the subscriptions join table
