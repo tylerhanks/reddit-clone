@@ -18,7 +18,7 @@ CREATE TABLE subreddits (
     name VARCHAR(255) NOT NULL UNIQUE, -- Name of the subreddit
     description TEXT, -- The description of the subreddit
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    owner_id INTEGER NOT NULL
+    owner_id INTEGER NOT NULL,
     FOREIGN KEY (owner_id) REFERENCES users(id)
 );
 

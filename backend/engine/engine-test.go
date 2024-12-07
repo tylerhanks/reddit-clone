@@ -18,10 +18,10 @@ func main() {
 	adminID, err := rdb.RegisterAccount("admin", "admin@reddit-clone.com", "pw")
 	logErr(err)
 
-	memesID, err := rdb.CreateSubreddit("memes", "The best memes on the internet!")
+	memesID, err := rdb.CreateSubreddit("memes", "The best memes on the internet!", adminID)
 	logErr(err)
 
-	polID, err := rdb.CreateSubreddit("politics", "Flamewars incoming!")
+	polID, err := rdb.CreateSubreddit("politics", "Flamewars incoming!", adminID)
 	logErr(err)
 
 	err = rdb.JoinSubreddit(adminID, memesID)
