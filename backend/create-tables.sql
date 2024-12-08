@@ -5,7 +5,7 @@ DROP TABLE IF EXISTS users;
 CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,        -- Unique ID for each user
     username VARCHAR(255) NOT NULL UNIQUE,     -- Username for each user (must be unique)
-    email VARCHAR(255) NOT NULL UNIQUE,        -- Email of the user (must be unique)
+    --email VARCHAR(255) NOT NULL UNIQUE,        -- Email of the user (must be unique)
     password_hash INTEGER NOT NULL,       -- Hashed password (do not store plain text passwords)
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP  -- Timestamp when the user was created
     --karma INTEGER NOT NULL DEFAULT 0 -- Amount of karma this user has

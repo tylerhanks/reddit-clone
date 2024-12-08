@@ -11,29 +11,27 @@ import (
 
 var rdb *engine.RedditDB
 
-type RegisterInput struct {
-	Username string `json:"username" binding:"required"`
-	Email    string `json:"email" binding:"required"`
-	Password string `json:"password" binding:"required"`
-}
-
-type LoginInput struct {
+type AuthInput struct {
 	Username string `json:"username" binding:"required"`
 	Password string `json:"password" binding:"required"`
 }
 
 func registerUser(c *gin.Context) {
-	var registerInput RegisterInput
+	var authInput AuthInput
 
-	if err := c.ShouldBindJSON(&registerInput); err != nil {
+	if err := c.ShouldBindJSON(&authInput); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		log.Println("Error in ShouldBindJSON")
+		log.Println(err)
 		return
 	}
 
-	id, err := rdb.RegisterAccount(registerInput.Username, registerInput.Email, registerInput.Password)
+	id, err := rdb.RegisterAccount(authInput.Username, authInput.Password)
 
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "username or email already used"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "username already used"})
+		log.Println("Error after RegisterAccount")
+		log.Println(err)
 		return
 	}
 
@@ -48,14 +46,14 @@ func registerUser(c *gin.Context) {
 }
 
 func loginUser(c *gin.Context) {
-	var loginInput LoginInput
+	var authInput AuthInput
 
-	if err := c.ShouldBindJSON(&loginInput); err != nil {
+	if err := c.ShouldBindJSON(&authInput); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	pwMatched, err := rdb.VerifyPassword(loginInput.Username, loginInput.Password)
+	pwMatched, err := rdb.VerifyPassword(authInput.Username, authInput.Password)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "user not found"})
 		return
@@ -66,9 +64,10 @@ func loginUser(c *gin.Context) {
 		return
 	}
 
-	user, err := rdb.UserByName(loginInput.Username)
+	user, err := rdb.UserByName(authInput.Username)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user"})
+		return
 	}
 
 	token, err := GenerateToken(user.ID)
@@ -89,6 +88,7 @@ func getCurrentUser(c *gin.Context) {
 	user, err := rdb.UserByID(id)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user"})
+		return
 	}
 
 	c.JSON(http.StatusOK, user)
@@ -103,6 +103,7 @@ func getKarma(c *gin.Context) {
 
 	if err != nil {
 		c.JSON(http.StatusBadRequest, err.Error())
+		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{"karma": karma})
@@ -162,7 +163,7 @@ func main() {
 	rdb = &engine.RedditDB{}
 	rdb.Initialize()
 
-	adminID, err := rdb.RegisterAccount("admin", "admin@reddit-clone.com", "1234")
+	adminID, err := rdb.RegisterAccount("admin", "1234")
 	if err != nil {
 		log.Fatal(err)
 	}

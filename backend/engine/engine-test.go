@@ -15,7 +15,7 @@ func main() {
 	// Get a greeting message and print it.
 	var rdb RedditDB
 	rdb.Initialize()
-	adminID, err := rdb.RegisterAccount("admin", "admin@reddit-clone.com", "pw")
+	adminID, err := rdb.RegisterAccount("admin", "pw")
 	logErr(err)
 
 	memesID, err := rdb.CreateSubreddit("memes", "The best memes on the internet!", adminID)
@@ -99,7 +99,7 @@ func main() {
 		fmt.Print(val)
 	}
 
-	user1, err := rdb.RegisterAccount("tyler", "teh.hanks@gmail.com", "12345")
+	user1, err := rdb.RegisterAccount("tyler", "12345")
 	logErr(err)
 
 	_, err = rdb.SendMessage(user1, adminID, "Hello!")
