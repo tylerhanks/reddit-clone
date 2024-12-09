@@ -128,6 +128,7 @@ func createSubreddit(c *gin.Context) {
 
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 
 	c.JSON(http.StatusOK, subID)
@@ -138,10 +139,12 @@ func joinSubreddit(c *gin.Context) {
 	subredditID, err := strconv.Atoi(c.Param("subredditID"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 
 	if err := rdb.JoinSubreddit(userID.(int64), int64(subredditID)); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 	c.Status(http.StatusNoContent)
 }
@@ -151,16 +154,25 @@ func leaveSubreddit(c *gin.Context) {
 	subredditID, err := strconv.Atoi(c.Param("subredditID"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 
 	if err := rdb.LeaveSubreddit(userID.(int64), int64(subredditID)); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 	c.Status(http.StatusNoContent)
 }
 
 func getSubreddits(c *gin.Context) {
+	subs, err := rdb.SubredditsByRecency()
 
+	if err != nil {
+		log.Println(err)
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, subs)
 }
 
 func main() {
@@ -178,6 +190,8 @@ func main() {
 
 	router.POST("/register", registerUser)
 	router.POST("/login", loginUser)
+
+	router.GET("/subreddits/recent", getSubreddits)
 
 	protected := router.Group("/protected")
 	protected.Use(TokenAuthMiddleware())

@@ -33,10 +33,10 @@ func (u User) String() string {
 
 // Subreddits
 type Subreddit struct {
-	ID           int64
-	Name         string
-	Description  string
-	CreationTime time.Time
+	ID           int64     `json:"id"`
+	Name         string    `json:"name"`
+	Description  string    `json:"description"`
+	CreationTime time.Time `json:"created_at"`
 }
 
 func (s Subreddit) String() string {
@@ -244,6 +244,30 @@ func (r *RedditDB) SubredditByName(subredditName string) (Subreddit, error) {
 		return subreddit, fmt.Errorf("SubredditByName %v: %v", subredditName, err)
 	}
 	return subreddit, nil
+}
+
+func (r *RedditDB) SubredditsByRecency() ([]Subreddit, error) {
+	var subs []Subreddit
+
+	queryString := `SELECT id, name, description, created_at FROM subreddits ORDER BY created_at`
+
+	rows, err := r.db.Query(queryString)
+	if err != nil {
+		return nil, fmt.Errorf("SubredditsByRecency: %v", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var sub Subreddit
+		if err := rows.Scan(&sub.ID, &sub.Name, &sub.Description, &sub.CreationTime); err != nil {
+			return nil, fmt.Errorf("SubredditsByRecency: %v", err)
+		}
+		subs = append(subs, sub)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("SubredditsByRecency: %v", err)
+	}
+	return subs, nil
 }
 
 /*--------------------------*/
