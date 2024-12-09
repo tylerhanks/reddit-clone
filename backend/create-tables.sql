@@ -5,10 +5,10 @@ DROP TABLE IF EXISTS users;
 CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,        -- Unique ID for each user
     username VARCHAR(255) NOT NULL UNIQUE,     -- Username for each user (must be unique)
-    email VARCHAR(255) NOT NULL UNIQUE,        -- Email of the user (must be unique)
+    --email VARCHAR(255) NOT NULL UNIQUE,        -- Email of the user (must be unique)
     password_hash INTEGER NOT NULL,       -- Hashed password (do not store plain text passwords)
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,  -- Timestamp when the user was created
-    karma INTEGER NOT NULL DEFAULT 0 -- Amount of karma this user has
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP  -- Timestamp when the user was created
+    --karma INTEGER NOT NULL DEFAULT 0 -- Amount of karma this user has
 );
 
 -- Create the subreddits table
@@ -17,7 +17,9 @@ CREATE TABLE subreddits (
     id INTEGER PRIMARY KEY AUTOINCREMENT, -- Unique ID for each subreddit
     name VARCHAR(255) NOT NULL UNIQUE, -- Name of the subreddit
     description TEXT, -- The description of the subreddit
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    owner_id INTEGER NOT NULL,
+    FOREIGN KEY (owner_id) REFERENCES users(id)
 );
 
 -- Create the subscriptions join table
