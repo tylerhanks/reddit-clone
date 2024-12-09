@@ -8,10 +8,14 @@
 
 <h1 class="text-3xl font-bold underline">Welcome to reddit-clone!</h1>
 
+<div>
 <ul>
 {#each data.subreddits as subreddit }
-    <li>r/{ subreddit.name }</li>
+    <li>
+        <a href={'/r/' + subreddit.name}>r/{subreddit.name}</a>
+        <p>{ subreddit.description }</p><br>
+    </li>
 {/each}
 </ul>
+</div>
 
-<p>Test</p>

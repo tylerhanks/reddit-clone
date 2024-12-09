@@ -175,6 +175,40 @@ func getSubreddits(c *gin.Context) {
 	c.JSON(http.StatusOK, subs)
 }
 
+func getSubreddit(c *gin.Context) {
+	subredditName := c.Param("subredditName")
+
+	sub, err := rdb.SubredditByName(subredditName)
+
+	if err != nil {
+		log.Println(err)
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, sub)
+}
+
+func getPopularPosts(c *gin.Context) {
+	subredditName := c.Param("subredditName")
+
+	subreddit, err := rdb.SubredditByName(subredditName)
+	if err != nil {
+		log.Println(err)
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	posts, err := rdb.GetTopPosts(subreddit.ID)
+	if err != nil {
+		log.Println(err)
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"subreddit": subreddit, "posts": posts})
+
+}
+
 func main() {
 	rdb = &engine.RedditDB{}
 	rdb.Initialize()
@@ -192,6 +226,8 @@ func main() {
 	router.POST("/login", loginUser)
 
 	router.GET("/subreddits/recent", getSubreddits)
+	router.GET("/subreddits/:subredditName", getSubreddit)
+	router.GET("/subreddits/popularposts/:subredditName", getPopularPosts)
 
 	protected := router.Group("/protected")
 	protected.Use(TokenAuthMiddleware())

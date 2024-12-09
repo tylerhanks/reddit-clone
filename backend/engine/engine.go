@@ -37,6 +37,7 @@ type Subreddit struct {
 	Name         string    `json:"name"`
 	Description  string    `json:"description"`
 	CreationTime time.Time `json:"created_at"`
+	OwnerID      int64     `json:"owner_id"`
 }
 
 func (s Subreddit) String() string {
@@ -49,15 +50,15 @@ func (s Subreddit) String() string {
 // a comment is a thread without a title and with a non-zero parentID.
 // This allows hierarchical comments.
 type Thread struct {
-	ID           int64
-	AuthorID     int64
-	SubredditID  int64
-	Title        string
-	Content      string
-	Upvotes      int64
-	CreationTime time.Time
-	ParentID     int64
-	Level        int64
+	ID           int64     `json:"id"`
+	AuthorID     int64     `json:"author_id"`
+	SubredditID  int64     `json:"subreddit_id"`
+	Title        string    `json:"title"`
+	Content      string    `json:"content"`
+	Upvotes      int64     `json:"upvotes"`
+	CreationTime time.Time `json:"created_at"`
+	ParentID     int64     `json:"parent_id"`
+	Level        int64     `json:"level"`
 }
 
 // Prints threads according to their level in the thread hierarchy.
@@ -229,7 +230,7 @@ func (r *RedditDB) SubredditByID(subredditID int64) (Subreddit, error) {
 	queryString := `SELECT * FROM subreddits WHERE id = ?`
 
 	row := r.db.QueryRow(queryString, subredditID)
-	if err := row.Scan(&subreddit.ID, &subreddit.Name, &subreddit.Description, &subreddit.CreationTime); err != nil {
+	if err := row.Scan(&subreddit.ID, &subreddit.Name, &subreddit.Description, &subreddit.CreationTime, &subreddit.OwnerID); err != nil {
 		return subreddit, fmt.Errorf("SubredditByID %v: %v", subredditID, err)
 	}
 	return subreddit, nil
@@ -240,7 +241,7 @@ func (r *RedditDB) SubredditByName(subredditName string) (Subreddit, error) {
 	queryString := `SELECT * FROM subreddits WHERE name = ?`
 
 	row := r.db.QueryRow(queryString, subredditName)
-	if err := row.Scan(&subreddit.ID, &subreddit.Name, &subreddit.Description, &subreddit.CreationTime); err != nil {
+	if err := row.Scan(&subreddit.ID, &subreddit.Name, &subreddit.Description, &subreddit.CreationTime, &subreddit.OwnerID); err != nil {
 		return subreddit, fmt.Errorf("SubredditByName %v: %v", subredditName, err)
 	}
 	return subreddit, nil
