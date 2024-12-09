@@ -224,6 +224,28 @@ func (r *RedditDB) LeaveSubreddit(userID int64, subredditID int64) error {
 	return nil
 }
 
+func (r *RedditDB) SubredditByID(subredditID int64) (Subreddit, error) {
+	var subreddit Subreddit
+	queryString := `SELECT * FROM subreddits WHERE id = ?`
+
+	row := r.db.QueryRow(queryString, subredditID)
+	if err := row.Scan(&subreddit.ID, &subreddit.Name, &subreddit.Description, &subreddit.CreationTime); err != nil {
+		return subreddit, fmt.Errorf("SubredditByID %v: %v", subredditID, err)
+	}
+	return subreddit, nil
+}
+
+func (r *RedditDB) SubredditByName(subredditName string) (Subreddit, error) {
+	var subreddit Subreddit
+	queryString := `SELECT * FROM subreddits WHERE name = ?`
+
+	row := r.db.QueryRow(queryString, subredditName)
+	if err := row.Scan(&subreddit.ID, &subreddit.Name, &subreddit.Description, &subreddit.CreationTime); err != nil {
+		return subreddit, fmt.Errorf("SubredditByName %v: %v", subredditName, err)
+	}
+	return subreddit, nil
+}
+
 /*--------------------------*/
 /*-- Subscription Queries --*/
 /*--------------------------*/

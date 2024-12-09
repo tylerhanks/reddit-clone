@@ -159,6 +159,10 @@ func leaveSubreddit(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+func getSubreddits(c *gin.Context) {
+
+}
+
 func main() {
 	rdb = &engine.RedditDB{}
 	rdb.Initialize()
