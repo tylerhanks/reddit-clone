@@ -275,6 +275,21 @@ func (r *RedditDB) SubredditsByRecency() ([]Subreddit, error) {
 /*-- Subscription Queries --*/
 /*--------------------------*/
 
+// Return true if a user is subscribed to a given subreddit
+func (r *RedditDB) IsSubscribed(userID int64, subredditID int64) (bool, error) {
+	queryString := `SELECT count(*) FROM subscriptions WHERE user_id = ? AND subreddit_id = ?`
+	var count int64
+	err := r.db.QueryRow(queryString, userID, subredditID).Scan(&count)
+	if err != nil {
+		return false, fmt.Errorf("IsSubscribed %v %v: %v", userID, subredditID, err)
+	}
+	if count == 1 {
+		return true, nil
+	} else {
+		return false, nil
+	}
+}
+
 // Get all subscriptions for a single user
 func (r *RedditDB) UserSubreddits(userID int64) ([]Subreddit, error) {
 	var subs []Subreddit

@@ -6,6 +6,7 @@ import (
 	"reddit-clone/engine"
 	"strconv"
 
+	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 )
 
@@ -88,6 +89,7 @@ func getCurrentUser(c *gin.Context) {
 	user, err := rdb.UserByID(id)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user"})
+		log.Println(err)
 		return
 	}
 
@@ -107,6 +109,23 @@ func getKarma(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"karma": karma})
+}
+
+func isSubscribed(c *gin.Context) {
+	userID, _ := c.Get("currentUserID")
+	subredditID, err := strconv.Atoi(c.Param("subredditID"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	res, err := rdb.IsSubscribed(userID.(int64), int64(subredditID))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, res)
 }
 
 type CreateSubInput struct {
@@ -221,6 +240,9 @@ func main() {
 	rdb.CreateSubreddit("politics", "Flamewares incoming!", adminID)
 
 	router := gin.Default()
+	config := cors.DefaultConfig()
+	config.AllowOrigins = []string{"http://http://localhost:5173"}
+	router.Use(cors.New(config))
 
 	router.POST("/register", registerUser)
 	router.POST("/login", loginUser)
@@ -235,6 +257,7 @@ func main() {
 		// User API
 		protected.GET("/me", getCurrentUser)
 		protected.GET("/me/karma", getKarma)
+		protected.GET("/me/issubscribed/:subredditID", isSubscribed)
 
 		// Subreddit API
 		// TODO: add api endpoint to get recent or popular subreddits
