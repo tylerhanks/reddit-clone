@@ -6,4 +6,4 @@
     console.log(data)
 </script>
 
-<h1 class="text-3xl font-bold underline">{ data.subreddit.name }</h1>
+<h1 class="text-3xl font-bold text-center text-white">r/{ data.subreddit.name }</h1>
