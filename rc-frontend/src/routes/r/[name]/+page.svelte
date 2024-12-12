@@ -1,12 +1,15 @@
 <script lang="ts">
     import type { PageData } from "./$types";
+    import Post from "./Post.svelte";
 
-    let { data }: { data: PageData } = $props();
+    let { data, form } = $props();
+
+    //console.log(data)
 
     let subscribed = $state<boolean>(data.subscribed);
     let show_newpost_form = $state<boolean>(false);
 
-    //let posts = $state(data.body.posts);
+    let posts = $state(data.body.posts);
 
 </script>
 
@@ -36,11 +39,17 @@
 {/if}
 </div>
 
-<!--Subreddit posts
+<!--Subreddit posts-->
 <div>
-
-
-</div>-->
+    <ul>
+    {#each posts as p, i}
+        <li>
+            <Post title={p.title} content={p.content} author={p.author_name} upvotes={p.upvotes}></Post>
+            {#if i < (posts.length-1)}<div class="w-full border-gray-400 border-t"></div>{/if}
+        </li>
+    {/each}
+    </ul>
+</div>
 
 {#if show_newpost_form}
 <div class="bg-neutral-900 rounded-2xl w-[50%] h-[60%] my-auto mx-auto absolute inset-0 text-gray-600 p-4 py-8">
@@ -61,14 +70,15 @@
             <label class="block text-gray-500 font-bold mb-2" for="title">
                 Title
             </label>
-            <input name="title" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" id="title" type="text" placeholder="Title">
+            <input name="title" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" id="title" type="text" placeholder="Title" required>
         </div>
         <div class="mb-4">
             <label for="content" class="block text-gray-500 font-bold mb-2">
                 Content
             </label>
-            <textarea name="content" rows="12" placeholder="Enter markdown..." class="resize-none shadow appearance-none border rounded w-full mb-2"></textarea>
+            <textarea name="content" rows="12" placeholder="Enter markdown..." class="resize-none shadow appearance-none border rounded w-full mb-2" required></textarea>
         </div>
+        <input type="hidden" name="subreddit_id" value={data.body.subreddit.id} />
         <button class="px-4 py-1 text-sm text-purple-600 font-semibold rounded-full border border-purple-200 hover:text-white
          hover:bg-purple-600 hover:border-transparent focus:outline-none focus:ring-2 focus:ring-purple-600 focus:ring-offset-2">Post!</button>
     </form>

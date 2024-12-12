@@ -50,15 +50,17 @@ func (s Subreddit) String() string {
 // a comment is a thread without a title and with a non-zero parentID.
 // This allows hierarchical comments.
 type Thread struct {
-	ID           int64     `json:"id"`
-	AuthorID     int64     `json:"author_id"`
-	SubredditID  int64     `json:"subreddit_id"`
-	Title        string    `json:"title"`
-	Content      string    `json:"content"`
-	Upvotes      int64     `json:"upvotes"`
-	CreationTime time.Time `json:"created_at"`
-	ParentID     int64     `json:"parent_id"`
-	Level        int64     `json:"level"`
+	ID            int64     `json:"id"`
+	AuthorID      int64     `json:"author_id"`
+	AuthorName    string    `json:"author_name"`
+	SubredditID   int64     `json:"subreddit_id"`
+	SubredditName string    `json:"subreddit_name"`
+	Title         string    `json:"title"`
+	Content       string    `json:"content"`
+	Upvotes       int64     `json:"upvotes"`
+	CreationTime  time.Time `json:"created_at"`
+	ParentID      int64     `json:"parent_id"`
+	Level         int64     `json:"level"`
 }
 
 // Prints threads according to their level in the thread hierarchy.
@@ -391,11 +393,51 @@ func (r *RedditDB) VoteThread(threadID int64, up bool) error {
 	return nil
 }
 
+// Get a list of posts for a specified subreddit.
+// If orderBy = "top", order posts by upvotes.
+// If orderBy = "recent", order posts by recency.
+func (r *RedditDB) GetPosts(subredditID int64, orderBy string) ([]Thread, error) {
+	var posts []Thread
+
+	queryString := `
+		SELECT threads.*, users.username, subreddits.name FROM threads 
+		LEFT JOIN users ON threads.author_id = users.id 
+		LEFT JOIN subreddits ON threads.subreddit_id = subreddits.id`
+
+	if orderBy == "top" {
+		queryString += " ORDER BY upvotes"
+	} else if orderBy == "recent" {
+		queryString += " ORDER BY created_at"
+	} else {
+		return nil, fmt.Errorf("bad input to get posts")
+	}
+
+	rows, err := r.db.Query(queryString)
+	if err != nil {
+		return nil, fmt.Errorf("GetPosts %v %v: %v", orderBy, subredditID, err)
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var p Thread
+		if err := rows.Scan(&p.ID, &p.AuthorID, &p.SubredditID, &p.ParentID, &p.Title, &p.Content, &p.Upvotes, &p.CreationTime, &p.AuthorName, &p.SubredditName); err != nil {
+			return nil, fmt.Errorf("GetPosts %v %v: %v", orderBy, subredditID, err)
+		}
+		posts = append(posts, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetPosts %v %v: %v", orderBy, subredditID, err)
+	}
+	return posts, nil
+}
+
+/*
 // Get a list of posts for a specified subreddit sorted by most upvotes
 func (r *RedditDB) GetTopPosts(subredditID int64) ([]Thread, error) {
 	var posts []Thread
 
-	queryString := `SELECT id, author_id, subreddit_id, title, content, upvotes, created_at FROM threads 
+	queryString := `SELECT id, author_id, subreddit_id, title, content, upvotes, created_at FROM threads
 		WHERE subreddit_id = ? AND parent_id = 0 ORDER BY upvotes DESC`
 
 	rows, err := r.db.Query(queryString, subredditID)
@@ -421,7 +463,7 @@ func (r *RedditDB) GetTopPosts(subredditID int64) ([]Thread, error) {
 func (r *RedditDB) GetRecentPosts(subredditID int64) ([]Thread, error) {
 	var posts []Thread
 
-	queryString := `SELECT id, author_id, subreddit_id, title, content, upvotes, created_at FROM threads 
+	queryString := `SELECT id, author_id, subreddit_id, title, content, upvotes, created_at FROM threads
 		WHERE subreddit_id = ? AND parent_id = 0 ORDER BY created_at DESC`
 
 	rows, err := r.db.Query(queryString, subredditID)
@@ -441,7 +483,7 @@ func (r *RedditDB) GetRecentPosts(subredditID int64) ([]Thread, error) {
 		return nil, fmt.Errorf("GetRecentPosts %v: %v", subredditID, err)
 	}
 	return posts, nil
-}
+}*/
 
 /*---------------------*/
 /*-- Comment Queries --*/

@@ -64,7 +64,7 @@ func main() {
 	err = rdb.VoteThread(p2, false)
 	logErr(err)
 
-	posts, err := rdb.GetTopPosts(memesID)
+	posts, err := rdb.GetPosts(memesID, "top")
 	logErr(err)
 	for _, val := range posts {
 		fmt.Print(val)
@@ -76,7 +76,7 @@ func main() {
 	_, err = rdb.MakePost("Test Post 4", "Test Content 4", polID, adminID)
 	logErr(err)
 
-	posts, err = rdb.GetRecentPosts(polID)
+	posts, err = rdb.GetPosts(polID, "recent")
 	logErr(err)
 	for _, val := range posts {
 		fmt.Print(val)

@@ -3,7 +3,7 @@
 
 	let { data }: { data: PageData } = $props();
 
-    console.log(data.subreddits[0])
+    //console.log(data.subreddits[0])
 </script>
 
 <h1 class="text-3xl font-bold p-2 text-white">Welcome to reddit-clone!</h1>

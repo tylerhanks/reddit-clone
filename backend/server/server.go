@@ -206,25 +206,26 @@ func getSubreddit(c *gin.Context) {
 	c.JSON(http.StatusOK, sub)
 }
 
-func getPopularPosts(c *gin.Context) {
-	subredditName := c.Param("subredditName")
+func getPosts(orderBy string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		subredditName := c.Param("subredditName")
 
-	subreddit, err := rdb.SubredditByName(subredditName)
-	if err != nil {
-		log.Println(err)
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
+		subreddit, err := rdb.SubredditByName(subredditName)
+		if err != nil {
+			log.Println(err)
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		posts, err := rdb.GetPosts(subreddit.ID, orderBy)
+		if err != nil {
+			log.Println(err)
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{"subreddit": subreddit, "posts": posts})
 	}
-
-	posts, err := rdb.GetTopPosts(subreddit.ID)
-	if err != nil {
-		log.Println(err)
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"subreddit": subreddit, "posts": posts})
-
 }
 
 type PostInput struct {
@@ -267,7 +268,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	rdb.CreateSubreddit("spicy memes", "The spiciest memes", adminID)
+	sr1, err := rdb.CreateSubreddit("spicy memes", "The spiciest memes", adminID)
+	if err != nil {
+		log.Fatal(err)
+	}
+	rdb.MakePost("Example Post Title", "Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. It has survived not only five centuries, but also the leap into electronic typesetting, remaining essentially unchanged. It was popularised in the 1960s with the release of Letraset sheets containing Lorem Ipsum passages, and more recently with desktop publishing software like Aldus PageMaker including versions of Lorem Ipsum.", sr1, adminID)
+	rdb.MakePost("Another One", "Huehuehuehue", sr1, adminID)
+
 	rdb.CreateSubreddit("politics", "Flamewares incoming!", adminID)
 
 	router := gin.Default()
@@ -280,7 +287,8 @@ func main() {
 
 	router.GET("/subreddits/recent", getSubreddits)
 	router.GET("/subreddits/:subredditName", getSubreddit)
-	router.GET("/subreddits/popularposts/:subredditName", getPopularPosts)
+	router.GET("/subreddits/popularposts/:subredditName", getPosts("top"))
+	router.GET("/subreddits/recentposts/:subredditName", getPosts("recent"))
 
 	protected := router.Group("/protected")
 	protected.Use(TokenAuthMiddleware())
