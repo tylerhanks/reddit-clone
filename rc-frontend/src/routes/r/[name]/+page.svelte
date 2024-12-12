@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { redirect } from "@sveltejs/kit";
     import type { PageData } from "./$types";
 
     let { data }: { data: PageData } = $props();
 
-    //let authenticated = $state<boolean>(false);
-    //let show_auth_popup = $state<boolean>(false);
+    let subscribed = $state<boolean>(data.subscribed);
 
-    console.log(data)
+    function toggle_subscribed() {
+        subscribed = !subscribed
+    }
 </script>
 
 <div class="flex">
@@ -15,9 +15,14 @@
 
 {#if data.authenticated}
 <div class="content-center p-4">
-    <a class="px-4 py-1 text-sm text-purple-600 font-semibold rounded-full border border-purple-200 hover:text-white
-     hover:bg-purple-600 hover:border-transparent focus:outline-none focus:ring-2 focus:ring-purple-600 focus:ring-offset-2"
-        href={'/subscribe/' + data.body.subreddit.name}>Join</a>
+    <button onclick={toggle_subscribed} class="px-4 py-1 text-sm text-purple-600 font-semibold rounded-full border border-purple-200 hover:text-white
+     hover:bg-purple-600 hover:border-transparent focus:outline-none focus:ring-2 focus:ring-purple-600 focus:ring-offset-2">
+     {#if !subscribed}
+        <a data-sveltekit-preload-data="tap" href={'/subscribe/' + data.body.subreddit.name}>Join</a>
+    {:else}
+        <a data-sveltekit-preload-data="tap" href={'/unsubscribe/' + data.body.subreddit.name}>Leave</a>
+    {/if}
+    </button>
 </div>
 
 <div class="content-center p-4">
