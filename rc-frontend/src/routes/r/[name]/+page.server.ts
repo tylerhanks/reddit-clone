@@ -1,5 +1,15 @@
-import type { PageServerLoad } from "./$types";
+import type { PageServerLoad, Actions } from "./$types";
 import { error } from "@sveltejs/kit";
+
+export const actions = {
+    default: async ({ cookies, request }) => {
+        const data = await request.formData();
+        console.log(data);
+
+        const title = data.get('title');
+        const content = data.get('content');
+    }
+} satisfies Actions;
 
 export const load : PageServerLoad = async ({ cookies, params }) => {
     //const url = 'http://localhost:8080/subreddits/popularposts/'

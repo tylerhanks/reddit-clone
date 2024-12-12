@@ -4,18 +4,19 @@
     let { data }: { data: PageData } = $props();
 
     let subscribed = $state<boolean>(data.subscribed);
+    let show_newpost_form = $state<boolean>(false);
 
-    function toggle_subscribed() {
-        subscribed = !subscribed
-    }
+    //let posts = $state(data.body.posts);
+
 </script>
 
+<!--Subreddit name-->
 <div class="flex">
 <h1 class="text-3xl font-bold p-3 text-white">r/{ data.body.subreddit.name }</h1>
 
 {#if data.authenticated}
 <div class="content-center p-4">
-    <button onclick={toggle_subscribed} class="px-4 py-1 text-sm text-purple-600 font-semibold rounded-full border border-purple-200 hover:text-white
+    <button onclick={() => subscribed = !subscribed} class="px-4 py-1 text-sm text-purple-600 font-semibold rounded-full border border-purple-200 hover:text-white
      hover:bg-purple-600 hover:border-transparent focus:outline-none focus:ring-2 focus:ring-purple-600 focus:ring-offset-2">
      {#if !subscribed}
         <a data-sveltekit-preload-data="tap" href={'/subscribe/' + data.body.subreddit.name}>Join</a>
@@ -26,7 +27,7 @@
 </div>
 
 <div class="content-center p-4">
-    <button class="px-4 py-1 text-sm text-purple-600 font-semibold rounded-full border border-purple-200 hover:text-white
+    <button onclick={() => show_newpost_form = true} class="px-4 py-1 text-sm text-purple-600 font-semibold rounded-full border border-purple-200 hover:text-white
      hover:bg-purple-600 hover:border-transparent focus:outline-none focus:ring-2 focus:ring-purple-600 focus:ring-offset-2">
         New Post</button>
 </div>
@@ -34,3 +35,43 @@
 <div class="p-4 font-semibold text-white">Login to subscribe and post!</div>
 {/if}
 </div>
+
+<!--Subreddit posts
+<div>
+
+
+</div>-->
+
+{#if show_newpost_form}
+<div class="bg-neutral-900 rounded-2xl w-[50%] h-[60%] my-auto mx-auto absolute inset-0 text-gray-600 p-4 py-8">
+
+    <button onclick={() => show_newpost_form = false}
+        class="bg-neutral-800 rounded-full flex items-center justify-center text-xl uppercase absolute -right-4 -top-4 w-10 h-10 text-purple-600 font-semibold border border-purple-200 hover:text-white
+     hover:bg-purple-600 hover:border-transparent focus:outline-none focus:ring-2 focus:ring-purple-600 focus:ring-offset-2 cursor-pointer">
+        X
+    </button>
+
+    <!-- title -->
+    <h1 class="text-2xl text-purple-600 font-bold">
+        Create post:
+    </h1>
+
+    <form method="POST">    
+        <div class="mb-4">
+            <label class="block text-gray-500 font-bold mb-2" for="title">
+                Title
+            </label>
+            <input name="title" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" id="title" type="text" placeholder="Title">
+        </div>
+        <div class="mb-4">
+            <label for="content" class="block text-gray-500 font-bold mb-2">
+                Content
+            </label>
+            <textarea name="content" rows="12" placeholder="Enter markdown..." class="resize-none shadow appearance-none border rounded w-full mb-2"></textarea>
+        </div>
+        <button class="px-4 py-1 text-sm text-purple-600 font-semibold rounded-full border border-purple-200 hover:text-white
+         hover:bg-purple-600 hover:border-transparent focus:outline-none focus:ring-2 focus:ring-purple-600 focus:ring-offset-2">Post!</button>
+    </form>
+</div>
+
+{/if}

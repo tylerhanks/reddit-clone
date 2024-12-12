@@ -6,7 +6,6 @@ import (
 	"reddit-clone/engine"
 	"strconv"
 
-	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 )
 
@@ -228,6 +227,38 @@ func getPopularPosts(c *gin.Context) {
 
 }
 
+type PostInput struct {
+	Title   string `json:"title" binding:"required"`
+	Content string `json:"content" binding:"required"`
+}
+
+func newPost(c *gin.Context) {
+	var postInput PostInput
+
+	if err := c.ShouldBindJSON(&postInput); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		log.Println(err)
+		return
+	}
+
+	userID, _ := c.Get("currentUserID")
+	subredditID, err := strconv.Atoi(c.Param("subredditID"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		log.Println(err)
+		return
+	}
+
+	postID, err := rdb.MakePost(postInput.Title, postInput.Content, int64(subredditID), userID.(int64))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		log.Println(err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"post_id": postID})
+}
+
 func main() {
 	rdb = &engine.RedditDB{}
 	rdb.Initialize()
@@ -240,9 +271,9 @@ func main() {
 	rdb.CreateSubreddit("politics", "Flamewares incoming!", adminID)
 
 	router := gin.Default()
-	config := cors.DefaultConfig()
-	config.AllowOrigins = []string{"http://http://localhost:5173"}
-	router.Use(cors.New(config))
+	//config := cors.DefaultConfig()
+	//config.AllowOrigins = []string{"http://http://localhost:5173"}
+	//router.Use(cors.New(config))
 
 	router.POST("/register", registerUser)
 	router.POST("/login", loginUser)
@@ -266,6 +297,15 @@ func main() {
 		// Subscription API
 		protected.POST("/subreddits/join/:subredditID", joinSubreddit)
 		protected.POST("/subreddits/leave/:subredditID", leaveSubreddit)
+
+		// Posts API
+		protected.POST("/subreddits/post/:subredditID", newPost)
+
+		// Comments API
+
+		// Threads API
+
+		// Messaging API
 
 	}
 
