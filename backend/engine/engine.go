@@ -446,59 +446,6 @@ func (r *RedditDB) GetPosts(subredditID int64, orderBy string) ([]Thread, error)
 	return posts, nil
 }
 
-/*
-// Get a list of posts for a specified subreddit sorted by most upvotes
-func (r *RedditDB) GetTopPosts(subredditID int64) ([]Thread, error) {
-	var posts []Thread
-
-	queryString := `SELECT id, author_id, subreddit_id, title, content, upvotes, created_at FROM threads
-		WHERE subreddit_id = ? AND parent_id = 0 ORDER BY upvotes DESC`
-
-	rows, err := r.db.Query(queryString, subredditID)
-	if err != nil {
-		return nil, fmt.Errorf("GetTopPosts %v: %v", subredditID, err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var p Thread
-		if err := rows.Scan(&p.ID, &p.AuthorID, &p.SubredditID, &p.Title, &p.Content, &p.Upvotes, &p.CreationTime); err != nil {
-			return nil, fmt.Errorf("GetTopPosts %v: %v", subredditID, err)
-		}
-		posts = append(posts, p)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("GetTopPosts %v: %v", subredditID, err)
-	}
-	return posts, nil
-}
-
-// Get a list of posts for a specified subreddit sorted by most recently posted
-func (r *RedditDB) GetRecentPosts(subredditID int64) ([]Thread, error) {
-	var posts []Thread
-
-	queryString := `SELECT id, author_id, subreddit_id, title, content, upvotes, created_at FROM threads
-		WHERE subreddit_id = ? AND parent_id = 0 ORDER BY created_at DESC`
-
-	rows, err := r.db.Query(queryString, subredditID)
-	if err != nil {
-		return nil, fmt.Errorf("GetRecentPosts %v: %v", subredditID, err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var p Thread
-		if err := rows.Scan(&p.ID, &p.AuthorID, &p.SubredditID, &p.Title, &p.Content, &p.Upvotes, &p.CreationTime); err != nil {
-			return nil, fmt.Errorf("GetRecentPosts %v: %v", subredditID, err)
-		}
-		posts = append(posts, p)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("GetRecentPosts %v: %v", subredditID, err)
-	}
-	return posts, nil
-}*/
-
 /*---------------------*/
 /*-- Comment Queries --*/
 /*---------------------*/

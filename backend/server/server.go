@@ -260,6 +260,34 @@ func newPost(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"post_id": postID})
 }
 
+type CommentInput struct {
+	Content string `json:"content" binding:"required"`
+}
+
+func newComment(c *gin.Context) {
+	var commentInput CommentInput
+
+	if err := c.ShouldBindJSON(&commentInput); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	userID, _ := c.Get("currentUserID")
+	parentID, err := strconv.Atoi(c.Param("parentID"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	commentID, err := rdb.MakeComment(int64(parentID), commentInput.Content, userID.(int64))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"comment_id": commentID})
+}
+
 func getThread(c *gin.Context) {
 	threadID, err := strconv.Atoi(c.Param("threadID"))
 	if err != nil {
@@ -356,8 +384,7 @@ func main() {
 		protected.POST("/subreddits/post/:subredditID", newPost)
 
 		// Comments API
-
-		// Threads API
+		protected.POST("/subreddits/comment/:parentID", newComment)
 
 		// Messaging API
 
