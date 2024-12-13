@@ -528,7 +528,7 @@ func (r *RedditDB) MakeComment(parentThread int64, content string, authorID int6
 // Get all the comments of a post in hierarchical order.
 func (r *RedditDB) GetComments(postID int64) ([]Thread, error) {
 	var threads []Thread
-
+	// TODO: modify this query to fill out the other thread fields!
 	queryString := `
 		WITH RECURSIVE thread_hierarchy AS (
     		-- Base case: Select the thread we are starting from (e.g., thread with ID = 1)

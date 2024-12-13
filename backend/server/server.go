@@ -276,6 +276,21 @@ func getThread(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"thread": thread})
 }
 
+func getThreads(c *gin.Context) {
+	threadID, err := strconv.Atoi(c.Param("threadID"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	threads, err := rdb.GetComments(int64(threadID))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"threads": threads})
+}
+
 func main() {
 	rdb = &engine.RedditDB{}
 	rdb.Initialize()
@@ -288,7 +303,19 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	rdb.MakePost("Example Post Title", "Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. It has survived not only five centuries, but also the leap into electronic typesetting, remaining essentially unchanged. It was popularised in the 1960s with the release of Letraset sheets containing Lorem Ipsum passages, and more recently with desktop publishing software like Aldus PageMaker including versions of Lorem Ipsum.", sr1, adminID)
+	p1, err := rdb.MakePost("Example Post Title", "Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. It has survived not only five centuries, but also the leap into electronic typesetting, remaining essentially unchanged. It was popularised in the 1960s with the release of Letraset sheets containing Lorem Ipsum passages, and more recently with desktop publishing software like Aldus PageMaker including versions of Lorem Ipsum.", sr1, adminID)
+	if err != nil {
+		log.Fatal(err)
+	}
+	c1, err := rdb.MakeComment(p1, "A comment", adminID)
+	if err != nil {
+		log.Fatal(err)
+	}
+	_, err = rdb.MakeComment(c1, "Another comment", adminID)
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	rdb.MakePost("Another One", "Huehuehuehue", sr1, adminID)
 
 	rdb.CreateSubreddit("politics", "Flamewares incoming!", adminID)
@@ -307,6 +334,7 @@ func main() {
 	router.GET("/subreddits/recentposts/:subredditName", getPosts("recent"))
 
 	router.GET("/threads/:threadID", getThread)
+	router.GET("/comments/:threadID", getThreads)
 
 	protected := router.Group("/protected")
 	protected.Use(TokenAuthMiddleware())
