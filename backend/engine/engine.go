@@ -196,11 +196,11 @@ func (r *RedditDB) CreateSubreddit(name string, description string, ownerID int6
 	VALUES(?, ?, ?)`
 	result, err := r.db.Exec(createString, name, description, ownerID)
 	if err != nil {
-		return 0, fmt.Errorf("CreateSubreddit: %v", err)
+		return 0, fmt.Errorf("CreateSubreddit %v: %v", name, err)
 	}
 	id, err := result.LastInsertId()
 	if err != nil {
-		return 0, fmt.Errorf("CreateSubreddit: %v", err)
+		return 0, fmt.Errorf("CreateSubreddit %v: %v", name, err)
 	}
 	return id, nil
 }

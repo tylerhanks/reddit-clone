@@ -128,8 +128,8 @@ func isSubscribed(c *gin.Context) {
 }
 
 type CreateSubInput struct {
-	name        string
-	description string
+	Name        string `json:"name" binding:"required"`
+	Description string `json:"description" binding:"required"`
 }
 
 func createSubreddit(c *gin.Context) {
@@ -139,13 +139,15 @@ func createSubreddit(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&createSubInput); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		log.Println(err)
 		return
 	}
 
-	subID, err := rdb.CreateSubreddit(createSubInput.name, createSubInput.description, userID.(int64))
+	subID, err := rdb.CreateSubreddit(createSubInput.Name, createSubInput.Description, userID.(int64))
 
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		log.Println(err)
 		return
 	}
 

@@ -34,10 +34,10 @@ type action int
 
 // Enumeration of the possible actions users can take.
 const (
-	randomUpvote action = iota
-	makeRandomPost
-	makeRandomComment
-	joinRandomSubreddit
+	//randomUpvote action = iota
+	makeRandomPost action = iota
+	//makeRandomComment
+	//joinRandomSubreddit
 	makeRandomSubreddit
 	//respondToRandomMessage
 	checkKarma
@@ -72,8 +72,120 @@ type Register struct {
 	username string
 }
 
+// Get a random subredditID from the list of subreddits provided by the server
+func getRandomSubredditID(client http.Client) int64 {
+	req, err := http.NewRequest("GET", url+"/subreddits/recent", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		log.Fatal("bad server response")
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		log.Fatal(err)
+	}
+	var res []map[string]interface{}
+
+	if err := json.Unmarshal(body, &res); err != nil {
+		log.Fatal(err)
+	}
+	randomIndex := rand.Intn(len(res))
+
+	return int64(res[randomIndex]["id"].(float64))
+}
+
 func (u *ClientActor) Receive(ctx actor.Context) {
 	switch msg := ctx.Message().(type) {
+	case *Tick:
+		a := randomAction()
+		switch a {
+		case makeRandomPost:
+			randomSubredditID := getRandomSubredditID(*u.client)
+			postInput := map[string]interface{}{
+				"title":   u.loremIpsumGenerator.Words(3),
+				"content": u.loremIpsumGenerator.Paragraph(),
+			}
+			jsonData, err := json.Marshal(postInput)
+			if err != nil {
+				log.Fatal(err)
+			}
+			req, err := http.NewRequest("POST", url+"/protected/subreddits/post/"+strconv.Itoa(int(randomSubredditID)), bytes.NewBuffer(jsonData))
+			if err != nil {
+				log.Fatal(err)
+			}
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+u.sessionToken)
+
+			_, err = u.client.Do(req)
+			if err != nil {
+				log.Fatal(err)
+			}
+			log.Printf("User %v made a post in subreddit %v\n", u.uid, randomSubredditID)
+
+		case makeRandomSubreddit:
+			subName := newSubredditName()
+			subDesc := u.loremIpsumGenerator.Words(5)
+			newSub := map[string]interface{}{
+				"name":        subName,
+				"description": subDesc,
+			}
+			jsonData, err := json.Marshal(newSub)
+			if err != nil {
+				log.Fatal(err)
+			}
+			req, err := http.NewRequest("POST", url+"/protected/subreddits/create", bytes.NewBuffer(jsonData))
+			if err != nil {
+				log.Fatal(err)
+			}
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+u.sessionToken)
+
+			_, err = u.client.Do(req)
+			if err != nil {
+				log.Fatal(err)
+			}
+			log.Printf("User %v created %v\n", u.uid, newSub["name"])
+
+		case checkKarma:
+			req, err := http.NewRequest("GET", url+"/protected/me/karma", nil)
+			if err != nil {
+				log.Fatal(err)
+			}
+			req.Header.Set("Authorization", "Bearer "+u.sessionToken)
+
+			resp, err := u.client.Do(req)
+			if err != nil {
+				log.Fatal(err)
+			}
+			defer resp.Body.Close()
+
+			if resp.StatusCode != 200 {
+				log.Fatal("bad server response")
+			}
+
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				log.Fatal(err)
+			}
+			var res map[string]interface{}
+
+			if err := json.Unmarshal(body, &res); err != nil {
+				log.Fatal(err)
+			}
+			karma := res["karma"]
+			log.Printf("User %v checked their %v karma\n", u.uid, karma)
+
+		}
 	case *Register:
 		// Register a new user
 		authInput := map[string]interface{}{
@@ -164,8 +276,18 @@ func main() {
 	}
 	time.Sleep(time.Second)
 
+	// Make all the users register
 	for i, user := range users {
 		system.Root.Send(user, &Register{username: "user" + strconv.Itoa(i)})
+	}
+	time.Sleep(time.Second)
+
+	// Make all the users take random actions for 10 seconds
+	for i := 0; i < 10; i++ {
+		for _, user := range users {
+			system.Root.Send(user, &Tick{})
+		}
+		time.Sleep(time.Second)
 	}
 	time.Sleep(time.Second)
 
