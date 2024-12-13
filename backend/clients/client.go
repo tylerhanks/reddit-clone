@@ -39,7 +39,7 @@ const (
 	makeRandomComment
 	//joinRandomSubreddit
 	makeRandomSubreddit
-	//respondToRandomMessage
+	sendRandomMessage
 	checkKarma
 )
 
@@ -179,6 +179,29 @@ func (u *ClientActor) Receive(ctx actor.Context) {
 	case *Tick:
 		a := randomAction()
 		switch a {
+		case sendRandomMessage:
+			receiverID := rand.Intn(int(u.totalUsers))
+			messageInput := map[string]interface{}{
+				"receiver_id": receiverID,
+				"content":     u.loremIpsumGenerator.Sentence(),
+			}
+			jsonData, err := json.Marshal(messageInput)
+			if err != nil {
+				log.Fatal(err)
+			}
+			req, err := http.NewRequest("POST", url+"/protected/messages/send", bytes.NewBuffer(jsonData))
+			if err != nil {
+				log.Fatal(err)
+			}
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+u.sessionToken)
+
+			_, err = u.client.Do(req)
+			if err != nil {
+				log.Fatal(err)
+			}
+			log.Printf("User %v sent a message to user %v\n", u.uid, receiverID)
+
 		case makeRandomComment:
 			randomSubredditName := getRandomSubredditName(*u.client)
 			randomPostID := getRandomPostID(*u.client, randomSubredditName)

@@ -321,6 +321,31 @@ func getThreads(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"threads": threads})
 }
 
+type MessageInput struct {
+	ReceiverID int64  `json:"receiver_id" binding:"required"`
+	Content    string `json:"content" binding:"required"`
+}
+
+func sendMessage(c *gin.Context) {
+	senderID, _ := c.Get("currentUserID")
+
+	var messageInput MessageInput
+
+	if err := c.ShouldBindJSON(&messageInput); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	messageID, err := rdb.SendMessage(senderID.(int64), messageInput.ReceiverID, messageInput.Content)
+
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message_id": messageID})
+}
+
 func main() {
 	rdb = &engine.RedditDB{}
 	rdb.Initialize()
@@ -389,6 +414,7 @@ func main() {
 		protected.POST("/subreddits/comment/:parentID", newComment)
 
 		// Messaging API
+		protected.POST("/messages/send", sendMessage)
 
 	}
 
