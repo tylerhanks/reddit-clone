@@ -34,8 +34,8 @@ type action int
 
 // Enumeration of the possible actions users can take.
 const (
-	//randomUpvote action = iota
-	makeRandomPost action = iota
+	randomUpvote action = iota
+	makeRandomPost
 	makeRandomComment
 	//joinRandomSubreddit
 	makeRandomSubreddit
@@ -174,11 +174,56 @@ func getRandomPostID(client http.Client, subredditName string) int64 {
 	return int64(posts[randomIndex].(map[string]interface{})["id"].(float64))
 }
 
+func getRandomThreadID(client http.Client) int64 {
+	req, err := http.NewRequest("GET", url+"/threadids", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		log.Fatal("bad server response")
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		log.Fatal(err)
+	}
+	var res []int64
+
+	if err := json.Unmarshal(body, &res); err != nil {
+		log.Fatal(err)
+	}
+
+	return int64(rand.Intn(len(res)))
+}
+
 func (u *ClientActor) Receive(ctx actor.Context) {
 	switch msg := ctx.Message().(type) {
 	case *Tick:
 		a := randomAction()
 		switch a {
+		case randomUpvote:
+			// Get a random thread
+			randomThreadID := int(getRandomThreadID(*u.client))
+			req, err := http.NewRequest("POST", url+"/protected/threads/upvote/"+strconv.Itoa(randomThreadID), nil)
+			if err != nil {
+				log.Fatal(err)
+			}
+			req.Header.Set("Authorization", "Bearer "+u.sessionToken)
+
+			_, err = u.client.Do(req)
+			if err != nil {
+				log.Fatal(err)
+			}
+			log.Printf("User %v upvoted thread %v", u.uid, randomThreadID)
+
 		case sendRandomMessage:
 			receiverID := rand.Intn(int(u.totalUsers))
 			messageInput := map[string]interface{}{

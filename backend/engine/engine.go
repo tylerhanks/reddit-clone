@@ -407,6 +407,31 @@ func (r *RedditDB) ThreadByID(threadID int64) (Thread, error) {
 	return t, nil
 }
 
+func (r *RedditDB) AllThreadIDs() ([]int64, error) {
+	var threadsIDs []int64
+
+	queryString := `SELECT id FROM threads`
+
+	rows, err := r.db.Query(queryString)
+	if err != nil {
+		return nil, fmt.Errorf("AllThreadsIDs: %v", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var tID int64
+		if err := rows.Scan(&tID); err != nil {
+			return nil, fmt.Errorf("AllThreadsIDs: %v", err)
+		}
+		threadsIDs = append(threadsIDs, tID)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("AllThreadsIDs: %v", err)
+	}
+	return threadsIDs, nil
+}
+
 // Get a list of posts for a specified subreddit.
 // If orderBy = "top", order posts by upvotes.
 // If orderBy = "recent", order posts by recency.

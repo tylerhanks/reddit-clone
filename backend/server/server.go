@@ -321,6 +321,31 @@ func getThreads(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"threads": threads})
 }
 
+func getAllThreadsIDs(c *gin.Context) {
+	threadIDs, err := rdb.AllThreadIDs()
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, threadIDs)
+}
+
+func voteThread(up bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		threadID, err := strconv.Atoi(c.Param("threadID"))
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		if err := rdb.VoteThread(int64(threadID), up); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.Status(http.StatusNoContent)
+	}
+}
+
 type MessageInput struct {
 	ReceiverID int64  `json:"receiver_id" binding:"required"`
 	Content    string `json:"content" binding:"required"`
@@ -376,9 +401,6 @@ func main() {
 	rdb.CreateSubreddit("politics", "Flamewares incoming!", adminID)
 
 	router := gin.Default()
-	//config := cors.DefaultConfig()
-	//config.AllowOrigins = []string{"http://http://localhost:5173"}
-	//router.Use(cors.New(config))
 
 	router.POST("/register", registerUser)
 	router.POST("/login", loginUser)
@@ -390,6 +412,7 @@ func main() {
 
 	router.GET("/threads/:threadID", getThread)
 	router.GET("/comments/:threadID", getThreads)
+	router.GET("/threadids", getAllThreadsIDs)
 
 	protected := router.Group("/protected")
 	protected.Use(TokenAuthMiddleware())
@@ -415,6 +438,10 @@ func main() {
 
 		// Messaging API
 		protected.POST("/messages/send", sendMessage)
+
+		// Upvotes API
+		protected.POST("/threads/upvote/:threadID", voteThread(true))
+		protected.POST("/threads/downvote/:threadID", voteThread(false))
 
 	}
 
