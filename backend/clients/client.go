@@ -26,7 +26,7 @@ const b = 2.7
 
 func newSubredditName() string {
 	newRedditID.Add(1)
-	res := "r/subreddit" + strconv.Itoa(int(newRedditID.Load()))
+	res := "subreddit" + strconv.Itoa(int(newRedditID.Load()))
 	return res
 }
 
@@ -36,7 +36,7 @@ type action int
 const (
 	//randomUpvote action = iota
 	makeRandomPost action = iota
-	//makeRandomComment
+	makeRandomComment
 	//joinRandomSubreddit
 	makeRandomSubreddit
 	//respondToRandomMessage
@@ -104,11 +104,111 @@ func getRandomSubredditID(client http.Client) int64 {
 	return int64(res[randomIndex]["id"].(float64))
 }
 
+func getRandomSubredditName(client http.Client) string {
+	req, err := http.NewRequest("GET", url+"/subreddits/recent", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		log.Fatal("bad server response")
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		log.Fatal(err)
+	}
+	var res []map[string]interface{}
+
+	if err := json.Unmarshal(body, &res); err != nil {
+		log.Fatal(err)
+	}
+	randomIndex := rand.Intn(len(res))
+
+	return res[randomIndex]["name"].(string)
+}
+
+func getRandomPostID(client http.Client, subredditName string) int64 {
+	req, err := http.NewRequest("GET", url+"/subreddits/popularposts/"+subredditName, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		log.Fatal("bad server response")
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		log.Fatal(err)
+	}
+	var res map[string]interface{}
+
+	if err := json.Unmarshal(body, &res); err != nil {
+		log.Fatal(err)
+	}
+	posts, ok := res["posts"].([]interface{})
+	if !ok {
+		log.Println("Type conversion failed.")
+		log.Println(posts)
+	}
+	if len(posts) == 0 {
+		return 0
+	}
+	randomIndex := rand.Intn(len(posts))
+
+	return int64(posts[randomIndex].(map[string]interface{})["id"].(float64))
+}
+
 func (u *ClientActor) Receive(ctx actor.Context) {
 	switch msg := ctx.Message().(type) {
 	case *Tick:
 		a := randomAction()
 		switch a {
+		case makeRandomComment:
+			randomSubredditName := getRandomSubredditName(*u.client)
+			randomPostID := getRandomPostID(*u.client, randomSubredditName)
+
+			// If the subreddit has no posts, take no action
+			// TODO: maybe change this to making a post
+			if randomPostID == 0 {
+				return
+			}
+
+			commentInput := map[string]interface{}{
+				"content": u.loremIpsumGenerator.Sentence(),
+			}
+			jsonData, err := json.Marshal(commentInput)
+			if err != nil {
+				log.Fatal(err)
+			}
+			req, err := http.NewRequest("POST", url+"/protected/subreddits/comment/"+strconv.Itoa(int(randomPostID)), bytes.NewBuffer(jsonData))
+			if err != nil {
+				log.Fatal(err)
+			}
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+u.sessionToken)
+
+			_, err = u.client.Do(req)
+			if err != nil {
+				log.Fatal(err)
+			}
+			log.Printf("User %v made a comment on post %v in subreddit %v\n", u.uid, randomPostID, randomSubredditName)
+
 		case makeRandomPost:
 			randomSubredditID := getRandomSubredditID(*u.client)
 			postInput := map[string]interface{}{

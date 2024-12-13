@@ -77,11 +77,11 @@ func (t Thread) String() string {
 
 // Private message between two users
 type Message struct {
-	ID           int64
-	SenderName   string
-	ReceiverName string
-	Content      string
-	SentAt       time.Time
+	ID           int64     `json:"id"`
+	SenderName   string    `json:"sender_name"`
+	ReceiverName string    `json:"receiver_name"`
+	Content      string    `json:"content"`
+	SentAt       time.Time `json:"sent_at"`
 }
 
 func (m Message) String() string {
