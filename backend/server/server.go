@@ -260,6 +260,22 @@ func newPost(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"post_id": postID})
 }
 
+func getThread(c *gin.Context) {
+	threadID, err := strconv.Atoi(c.Param("threadID"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	thread, err := rdb.ThreadByID(int64(threadID))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"thread": thread})
+}
+
 func main() {
 	rdb = &engine.RedditDB{}
 	rdb.Initialize()
@@ -289,6 +305,8 @@ func main() {
 	router.GET("/subreddits/:subredditName", getSubreddit)
 	router.GET("/subreddits/popularposts/:subredditName", getPosts("top"))
 	router.GET("/subreddits/recentposts/:subredditName", getPosts("recent"))
+
+	router.GET("/threads/:threadID", getThread)
 
 	protected := router.Group("/protected")
 	protected.Use(TokenAuthMiddleware())

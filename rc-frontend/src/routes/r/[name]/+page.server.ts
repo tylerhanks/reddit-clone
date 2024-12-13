@@ -1,17 +1,18 @@
 import type { PageServerLoad, Actions } from "./$types";
 import { error } from "@sveltejs/kit";
+import { fail } from '@sveltejs/kit';
 
 export const actions = {
-    default: async ({ cookies, request, params }) => {
+    default: async ({ cookies, request }) => {
         const data = await request.formData();
-        //console.log(data);
 
         const title = data.get('title');
         const content = data.get('content');
         const subreddit_id = data.get('subreddit_id')
-        const sessiontoken = cookies.get('sessiontoken')
 
-
+        if(!title || !content) {
+            return fail(400, { missing: true })
+        }
 
         const request_params = {
             headers:{
@@ -20,7 +21,17 @@ export const actions = {
             },
             body: JSON.stringify({ title: title?.toString(), content: content?.toString() }),
             method: "POST"
+        };
+        const url = 'http://localhost:8080/protected/subreddits/post/' + subreddit_id;
+        const response = await fetch(url, request_params);
+
+        if (!response.ok) {
+            error(404, 'Server error')
         }
+
+        const created_thread = await response.json()
+
+        return { success: true, created_thread }
     }
 } satisfies Actions;
 

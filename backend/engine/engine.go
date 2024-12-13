@@ -393,6 +393,20 @@ func (r *RedditDB) VoteThread(threadID int64, up bool) error {
 	return nil
 }
 
+func (r *RedditDB) ThreadByID(threadID int64) (Thread, error) {
+	var t Thread
+
+	queryString := `SELECT threads.*, users.username, subreddits.name FROM threads
+		LEFT JOIN users ON threads.author_id = users.id
+		LEFT JOIN subreddits ON threads.subreddit_id = subreddits.id
+		WHERE threads.id=?`
+
+	if err := r.db.QueryRow(queryString, &t.ID, &t.AuthorID, &t.SubredditID, &t.ParentID, &t.Title, &t.Content, &t.Upvotes, &t.CreationTime, &t.AuthorName, &t.SubredditName); err != nil {
+		return t, fmt.Errorf("ThreadByID %v: %v", threadID, err)
+	}
+	return t, nil
+}
+
 // Get a list of posts for a specified subreddit.
 // If orderBy = "top", order posts by upvotes.
 // If orderBy = "recent", order posts by recency.
@@ -407,7 +421,7 @@ func (r *RedditDB) GetPosts(subredditID int64, orderBy string) ([]Thread, error)
 	if orderBy == "top" {
 		queryString += " ORDER BY upvotes"
 	} else if orderBy == "recent" {
-		queryString += " ORDER BY created_at"
+		queryString += " ORDER BY created_at DESC"
 	} else {
 		return nil, fmt.Errorf("bad input to get posts")
 	}

@@ -10,7 +10,9 @@
     let show_newpost_form = $state<boolean>(false);
 
     let posts = $state(data.body.posts);
+    $state.snapshot(posts);
 
+    // TODO: handle form errors.
 </script>
 
 <!--Subreddit name-->
@@ -44,7 +46,7 @@
     <ul>
     {#each posts as p, i}
         <li>
-            <Post title={p.title} content={p.content} author={p.author_name} upvotes={p.upvotes}></Post>
+            <Post title={p.title} content={p.content} author={p.author_name} upvotes={p.upvotes} id={p.id} subname={p.subreddit_name}></Post>
             {#if i < (posts.length-1)}<div class="w-full border-gray-400 border-t"></div>{/if}
         </li>
     {/each}
@@ -76,7 +78,7 @@
             <label for="content" class="block text-gray-500 font-bold mb-2">
                 Content
             </label>
-            <textarea name="content" rows="12" placeholder="Enter markdown..." class="resize-none shadow appearance-none border rounded w-full mb-2" required></textarea>
+            <textarea name="content" rows="10" placeholder="Enter markdown..." class="resize-none shadow appearance-none border rounded w-full mb-2" required></textarea>
         </div>
         <input type="hidden" name="subreddit_id" value={data.body.subreddit.id} />
         <button class="px-4 py-1 text-sm text-purple-600 font-semibold rounded-full border border-purple-200 hover:text-white
