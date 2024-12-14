@@ -441,7 +441,8 @@ func (r *RedditDB) GetPosts(subredditID int64, orderBy string) ([]Thread, error)
 	queryString := `
 		SELECT threads.*, users.username, subreddits.name FROM threads 
 		LEFT JOIN users ON threads.author_id = users.id 
-		LEFT JOIN subreddits ON threads.subreddit_id = subreddits.id`
+		LEFT JOIN subreddits ON threads.subreddit_id = subreddits.id
+		WHERE threads.parent_id = 0`
 
 	if orderBy == "top" {
 		queryString += " ORDER BY upvotes"
@@ -503,20 +504,19 @@ func (r *RedditDB) GetComments(postID int64) ([]Thread, error) {
 	// TODO: modify this query to fill out the other thread fields!
 	queryString := `
 		WITH RECURSIVE thread_hierarchy AS (
-    		-- Base case: Select the thread we are starting from (e.g., thread with ID = 1)
+    		-- Base case
     		SELECT id, title, content, parent_id, upvotes, created_at, 0 AS level
     		FROM threads
-    		WHERE id = ?  -- Replace ? with the thread ID you're starting from
+    		WHERE id = ?
 
     		UNION ALL
 
-    		-- Recursive case: Find all children of the threads we've already selected
+    		-- Recursive case
     		SELECT t.id, t.title, t.content, t.parent_id, t.upvotes, t.created_at, th.level + 1 AS level
     		FROM threads t
     		JOIN thread_hierarchy th ON t.parent_id = th.id
     		ORDER BY level DESC, created_at
 		)
-		-- Select all results from the recursive CTE and order by the level to maintain hierarchy
 		SELECT id, title, content, parent_id, upvotes, created_at, level
 		FROM thread_hierarchy`
 

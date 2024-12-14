@@ -8,7 +8,6 @@
     const threads = data.body.threads
     let p = $state(threads[0])
     let comments = $state(threads.slice(1, threads.length));
-
 </script>
 
 <Post title={p.title} content={p.content} author={p.author_name} upvotes={p.upvotes} id={p.id} subname={p.subreddit_name}></Post>

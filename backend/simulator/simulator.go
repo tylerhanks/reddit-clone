@@ -95,7 +95,7 @@ func (s *ServerActor) Receive(ctx actor.Context) {
 		logErr(err)
 
 	case *GetTopPostsRequest:
-		posts, err := s.db.GetTopPosts(msg.subredditID)
+		posts, err := s.db.GetPosts(msg.subredditID, "top")
 		logErr(err)
 		if err == nil {
 			ctx.Respond(&GetTopPostsResponse{posts})
@@ -109,7 +109,7 @@ func (s *ServerActor) Receive(ctx actor.Context) {
 		}
 
 	case *CreateSubredditRequest:
-		id, err := s.db.CreateSubreddit(msg.name, msg.description)
+		id, err := s.db.CreateSubreddit(msg.name, msg.description, 1)
 		if err == nil {
 			s.zipfGenerator = rand.NewZipf(r, a, b, uint64(s.numSubreddits))
 			s.numSubreddits++
@@ -292,7 +292,7 @@ func main() {
 	for i := 0; i < numInitialSubreddits; i++ {
 		name := newSubredditName()
 		description := loremIpsumGenerator.Sentences(3)
-		rdb.CreateSubreddit(name, description)
+		rdb.CreateSubreddit(name, description, 1)
 	}
 
 	serverProps := actor.PropsFromProducer(func() actor.Actor {
@@ -305,8 +305,7 @@ func main() {
 
 	for i := 1; i < numUsers+1; i++ {
 		userProps := actor.PropsFromProducer(func() actor.Actor {
-			id, err := rdb.RegisterAccount("user"+strconv.Itoa(i),
-				"user"+strconv.Itoa(i)+"@gmail.com", "pw"+strconv.Itoa(i))
+			id, err := rdb.RegisterAccount("user"+strconv.Itoa(i), "pw"+strconv.Itoa(i))
 			logErr(err)
 			return &UserActor{server: serverPID, uid: id, loremIpsumGenerator: *loremipsum.New(), totalUsers: int64(numUsers)}
 		})

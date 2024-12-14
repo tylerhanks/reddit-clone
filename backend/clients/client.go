@@ -16,8 +16,10 @@ import (
 	"github.com/go-loremipsum/loremipsum"
 )
 
+// url of our server
 const url = "http://localhost:8080"
 
+// Atomic int to create new unique subreddit names
 var newRedditID atomic.Uint64
 
 // Parameters for zipf
@@ -37,7 +39,6 @@ const (
 	randomUpvote action = iota
 	makeRandomPost
 	makeRandomComment
-	//joinRandomSubreddit
 	makeRandomSubreddit
 	sendRandomMessage
 	checkKarma
@@ -52,22 +53,19 @@ func randomAction() action {
 	return action(actionGenerator.Uint64())
 }
 
-func logErr(err error) {
-	if err != nil {
-		log.Println(err)
-	}
-}
-
+// An actor enapsulating a client process which interacts with the REST API
 type ClientActor struct {
 	client              *http.Client
 	uid                 int64
 	totalUsers          int64
 	loremIpsumGenerator *loremipsum.LoremIpsum
-	joinedSubreddits    []int64
 	sessionToken        string
 }
 
+// Message to tell the client to do an action
 type Tick struct{}
+
+// Message to tell the client to register for an account and login
 type Register struct {
 	username string
 }
@@ -104,6 +102,7 @@ func getRandomSubredditID(client http.Client) int64 {
 	return int64(res[randomIndex]["id"].(float64))
 }
 
+// Get a random subreddit name
 func getRandomSubredditName(client http.Client) string {
 	req, err := http.NewRequest("GET", url+"/subreddits/recent", nil)
 	if err != nil {
@@ -135,6 +134,7 @@ func getRandomSubredditName(client http.Client) string {
 	return res[randomIndex]["name"].(string)
 }
 
+// Get a random post from a given subreddit
 func getRandomPostID(client http.Client, subredditName string) int64 {
 	req, err := http.NewRequest("GET", url+"/subreddits/popularposts/"+subredditName, nil)
 	if err != nil {
@@ -174,6 +174,7 @@ func getRandomPostID(client http.Client, subredditName string) int64 {
 	return int64(posts[randomIndex].(map[string]interface{})["id"].(float64))
 }
 
+// Get a random thread (could be a post or a comment)
 func getRandomThreadID(client http.Client) int64 {
 	req, err := http.NewRequest("GET", url+"/threadids", nil)
 	if err != nil {
@@ -204,9 +205,10 @@ func getRandomThreadID(client http.Client) int64 {
 	return int64(rand.Intn(len(res)))
 }
 
+// Message handling function for client actors
 func (u *ClientActor) Receive(ctx actor.Context) {
 	switch msg := ctx.Message().(type) {
-	case *Tick:
+	case *Tick: // Pick a random client action to execute using the REST API
 		a := randomAction()
 		switch a {
 		case randomUpvote:
@@ -354,7 +356,7 @@ func (u *ClientActor) Receive(ctx actor.Context) {
 			log.Printf("User %v checked their %v karma\n", u.uid, karma)
 
 		}
-	case *Register:
+	case *Register: // Register the client and login to get a JWT
 		// Register a new user
 		authInput := map[string]interface{}{
 			"username": msg.username,
@@ -406,6 +408,7 @@ func (u *ClientActor) Receive(ctx actor.Context) {
 		}
 
 		// Set the user session authorization token provided by the server
+		// This will be used in subsquent /protected API calls to validate the user
 		defer resp.Body.Close()
 
 		if resp.StatusCode != 200 {
@@ -427,6 +430,7 @@ func (u *ClientActor) Receive(ctx actor.Context) {
 }
 
 func main() {
+	// Set up the client actors
 	system := actor.NewActorSystem()
 
 	numUsers := 10
@@ -458,47 +462,4 @@ func main() {
 		time.Sleep(time.Second)
 	}
 	time.Sleep(time.Second)
-
-	/*url := "http://localhost:8080"
-	resp, err := http.Get(url + "/subreddits/recent")
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-
-	var ms []jsonMap
-
-	if err := json.Unmarshal(body, &ms); err != nil {
-		log.Fatal(err)
-	}
-
-	log.Println(ms[0]["description"])
-
-	registerInput := jsonMap{
-		"username": "user1",
-		"password": "1234",
-	}
-
-	jsonData, err := json.Marshal(registerInput)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	req, err := http.NewRequest("POST", url+"/register", bytes.NewBuffer(jsonData))
-	if err != nil {
-		log.Fatal(err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	client := &http.Client{}
-	resp, err = client.Do(req)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer resp.Body.Close()
-
-	log.Println(resp.StatusCode)*/
-
 }

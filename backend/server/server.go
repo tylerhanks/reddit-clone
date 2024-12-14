@@ -9,6 +9,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// Server.go
+// Most of these functions just wrap one of the engine database calls
+// and expose them as API endpoints
+
 var rdb *engine.RedditDB
 
 type AuthInput struct {
@@ -45,6 +49,8 @@ func registerUser(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": user})
 }
 
+// Successful login returns a JSON web token which allows the user to make
+// subsequent credentialed calls to /protected API routes
 func loginUser(c *gin.Context) {
 	var authInput AuthInput
 
@@ -375,6 +381,7 @@ func main() {
 	rdb = &engine.RedditDB{}
 	rdb.Initialize()
 
+	// Seed the database with some initial data
 	adminID, err := rdb.RegisterAccount("admin", "1234")
 	if err != nil {
 		log.Fatal(err)
@@ -400,20 +407,25 @@ func main() {
 
 	rdb.CreateSubreddit("politics", "Flamewares incoming!", adminID)
 
+	// Set up our API endpoint routes
 	router := gin.Default()
 
+	// User authentication
 	router.POST("/register", registerUser)
 	router.POST("/login", loginUser)
 
+	// Public Subreddits API
 	router.GET("/subreddits/recent", getSubreddits)
 	router.GET("/subreddits/:subredditName", getSubreddit)
 	router.GET("/subreddits/popularposts/:subredditName", getPosts("top"))
 	router.GET("/subreddits/recentposts/:subredditName", getPosts("recent"))
 
+	// Public Threads API
 	router.GET("/threads/:threadID", getThread)
 	router.GET("/comments/:threadID", getThreads)
 	router.GET("/threadids", getAllThreadsIDs)
 
+	// Protected routes require a server supplied JWT in every request header
 	protected := router.Group("/protected")
 	protected.Use(TokenAuthMiddleware())
 	{
@@ -423,7 +435,6 @@ func main() {
 		protected.GET("/me/issubscribed/:subredditID", isSubscribed)
 
 		// Subreddit API
-		// TODO: add api endpoint to get recent or popular subreddits
 		protected.POST("/subreddits/create", createSubreddit)
 
 		// Subscription API
