@@ -4,8 +4,8 @@
 	let { data }: { data: PageData } = $props();
 </script>
 
-<h1>User profile</h1>
+<h1 class="text-white font-bold text-xl p-2">User profile</h1>
 
-<p>Username: { data.user.username }</p>
-<p>Joined: { data.user.created_at }</p>
-<p>Karma: { data.karma }</p>
+<p class="text-white p-4">Username: { data.user.username }</p>
+<p class="text-white p-4">Joined: { data.user.created_at }</p>
+<p class="text-white p-4">Karma: { data.karma }</p>
